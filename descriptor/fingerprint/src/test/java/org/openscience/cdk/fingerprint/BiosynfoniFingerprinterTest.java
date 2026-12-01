@@ -49,7 +49,6 @@ import java.util.BitSet;
  * original python implementation tests</a> , {@link SubstructureFingerprinterTest} and own additions.
  * In a lot of test substructure key 13,14,15 are tested along other keys, because during development issues occurred,
  * in ring size perception. These keys are tested specifically in {@link #testPhenylKeysRingSizePerception()}.
- * //ToDo fix local build and tests
  * @author Marlon Raffelt (MaRa1778)
  */
 class BiosynfoniFingerprinterTest {
