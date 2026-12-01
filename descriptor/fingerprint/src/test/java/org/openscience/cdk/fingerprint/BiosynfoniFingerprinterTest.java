@@ -1,5 +1,7 @@
 /*
- * Copyright (c) 2026 Marlon Raffelt (git@marlon.raffelt.email)
+ * Copyright (c) 2026 Marlon Raffelt <git@marlon.raffelt.email>
+ *               2026 Manuel Schauer <manuel.schauer@studmail.w-hs.de>
+ *               2026 Jonas Schaub <jonas.schaub@uni-jena.de>
  *
  *
  * Contact: cdk-devel@lists.sourceforge.net
@@ -50,6 +52,8 @@ import java.util.BitSet;
  * In a lot of test substructure key 13,14,15 are tested along other keys, because during development issues occurred,
  * in ring size perception. These keys are tested specifically in {@link #testPhenylKeysRingSizePerception()}.
  * @author Marlon Raffelt (MaRa1778)
+ * @author Manuel Schauer (ManuelSchauer)
+ * @author Jonas Schaub (JonasSchaub)
  */
 class BiosynfoniFingerprinterTest {
     //Following tests are modified copies of the test included in the python implementation

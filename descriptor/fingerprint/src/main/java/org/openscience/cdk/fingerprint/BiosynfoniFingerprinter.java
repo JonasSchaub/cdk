@@ -1,5 +1,7 @@
 /*
- * Copyright (c) 2026 Marlon Raffelt (git@marlon.raffelt.email)
+ * Copyright (c) 2026 Marlon Raffelt <git@marlon.raffelt.email>
+ *               2026 Manuel Schauer <manuel.schauer@studmail.w-hs.de>
+ *               2026 Jonas Schaub <jonas.schaub@uni-jena.de>
  *
  *
  * Contact: cdk-devel@lists.sourceforge.net
@@ -166,6 +168,8 @@ import java.util.Map;
  * </p>
  *
  * @author Marlon Raffelt (MaRa1778)
+ * @author Manuel Schauer (ManuelSchauer)
+ * @author Jonas Schaub (JonasSchaub)
  */
 public class BiosynfoniFingerprinter extends AbstractFingerprinter {
 
