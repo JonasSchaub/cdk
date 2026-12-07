@@ -44,6 +44,7 @@ import org.openscience.cdk.smiles.SmilesParser;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.HashSet;
 
 /**
  * Test class for {@link BiosynfoniFingerprinter}.
@@ -905,6 +906,11 @@ class BiosynfoniFingerprinterTest {
                 {"NCCc1c[nH]c2ccccc12", 10, 1, 0},
                 {"C1Cc2ccccc2CN1", 10, 1, 1},
                 {"NCCc1ccccc1", 10, 1, 1},
+                //chains that form a five-membered ring with the benzene ring are no phenethylamine units (key 10),
+                // chains in five-membered rings that are not fused to the benzene ring are
+                {"NC1Cc2ccccc2C1", 10, 2, 0},
+                {"c1ccccc1C1CCNC1", 10, 1, 1},
+                {"NC1CCCC1c1ccccc1", 10, 1, 1},
                 //phenyl units (keys 13 to 15) need an aromatic ring and a side chain outside of six-membered rings
                 {"CCCC1CCCCC1", 13, 1, 0},
                 {"CCCC1CCCCC1", 15, 1, 0},
@@ -946,6 +952,44 @@ class BiosynfoniFingerprinterTest {
                     "original, " + message);
             Assertions.assertEquals((int) testCase[3], this.biosynfoniFingerprinter.getCountFingerprint(mol).getCountForHash(key),
                     "refined, " + message);
+        }
+    }
+
+    /**
+     * Verifies that the version description distinguishes the pattern sets and the overlap filter settings.
+     */
+    @Test
+    void testVersionDescription() {
+        String refined = new BiosynfoniFingerprinter().getVersionDescription();
+        String original = new BiosynfoniFingerprinter(false, false, true).getVersionDescription();
+        String intra = new BiosynfoniFingerprinter(true, false).getVersionDescription();
+        String inter = new BiosynfoniFingerprinter(false, true).getVersionDescription();
+        Assertions.assertTrue(refined.contains("isOriginalFingerprint=false"), refined);
+        Assertions.assertTrue(original.contains("isOriginalFingerprint=true"), original);
+        Assertions.assertTrue(intra.contains("intraSubOverlapToggle=true"), intra);
+        Assertions.assertTrue(inter.contains("interSubOverlapToggle=true"), inter);
+        Assertions.assertEquals(4, new HashSet<>(Arrays.asList(refined, original, intra, inter)).size());
+    }
+
+    /**
+     * Verifies that a molecule with an unset implicit hydrogen count causes a {@link CDKException} with and without
+     * overlap filters, while an unset implicit hydrogen count of a pseudo atom is accepted.
+     */
+    @Test
+    void testUnsetImplicitHydrogenCount() throws CDKException {
+        for (boolean[] filters : new boolean[][]{{false, false}, {true, false}, {false, true}, {true, true}}) {
+            for (boolean isOriginal : new boolean[]{false, true}) {
+                BiosynfoniFingerprinter bfp = new BiosynfoniFingerprinter(filters[0], filters[1], isOriginal);
+                IAtomContainer mol = this.smilesParser.parseSmiles("CCO");
+                mol.getAtom(0).setImplicitHydrogenCount(null);
+                Assertions.assertThrows(CDKException.class, () -> bfp.getCountFingerprint(mol));
+                Assertions.assertThrows(CDKException.class, () -> bfp.getBitFingerprint(mol));
+                Assertions.assertThrows(CDKException.class, () -> bfp.getRawFingerprint(mol));
+                IAtomContainer pseudo = this.smilesParser.parseSmiles("*CCO");
+                pseudo.getAtom(0).setImplicitHydrogenCount(null);
+                Assertions.assertEquals(bfp.getRawFingerprint(this.smilesParser.parseSmiles("*CCO")),
+                        bfp.getRawFingerprint(pseudo));
+            }
         }
     }
 }
