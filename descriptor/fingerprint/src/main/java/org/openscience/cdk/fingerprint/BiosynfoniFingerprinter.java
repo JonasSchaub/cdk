@@ -34,8 +34,6 @@ import org.openscience.cdk.interfaces.IAtomContainer;
 import org.openscience.cdk.interfaces.IElement;
 import org.openscience.cdk.interfaces.IPseudoAtom;
 import org.openscience.cdk.smarts.SmartsPattern;
-import org.openscience.cdk.tools.ILoggingTool;
-import org.openscience.cdk.tools.LoggingToolFactory;
 import org.openscience.cdk.tools.manipulator.AtomContainerManipulator;
 
 import java.util.AbstractMap;
@@ -159,7 +157,7 @@ import java.util.Map;
  *   <li>
  *       Unlike the reference Python implementation, count fingerprints are returned as an {@link IntArrayCountFingerprint}.
  *       Consequently, features with a count of zero are omitted from the underlying representation
- *       instead of being stored explicitly. This way this Fingerprint is can be used with {@link org.openscience.cdk.similarity.Tanimoto}
+ *       instead of being stored explicitly. This way, the fingerprint can be used with {@link org.openscience.cdk.similarity.Tanimoto}.
  *   </li>
  *   <li>
  *       Matching can always differ due to the use of different toolkits and therefore the use of different aromaticity models, for example:
@@ -878,22 +876,24 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
         return new BiosynfoniCountFingerprint(filteredMatches);
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The map contains the labels of all keys (see {@link BiosynfoniKey#getLabel()}) with their counts, including
+     * the keys without a match (count 0), also for an empty molecule.</p>
+     */
     @Override
     public Map<String, Integer> getRawFingerprint(IAtomContainer container) throws CDKException {
 
         if (container == null) {
             throw new NullPointerException("container must not be null");
         }
-        if (container.isEmpty()) {
-            return new HashMap<>((BiosynfoniFingerprinter.FINGERPRINT_SIZE + 1) * 4 / 3);
-        }
-
-        List<List<int[]>> filteredMatches = this.getFilteredMatches(container);
+        List<List<int[]>> filteredMatches = container.isEmpty() ? null : this.getFilteredMatches(container);
         Map<String, Integer> rawFingerprint = new HashMap<>((BiosynfoniFingerprinter.FINGERPRINT_SIZE + 1) * 4 / 3);
 
         int index = 0;
         for (BiosynfoniKey key : BiosynfoniKey.values()) {
-            rawFingerprint.put(key.getLabel(), filteredMatches.get(index).size());
+            rawFingerprint.put(key.getLabel(), filteredMatches == null ? 0 : filteredMatches.get(index).size());
             index++;
         }
         return rawFingerprint;
@@ -1254,7 +1254,8 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
  * substructure key, and the stored value represents the number of matches for that key.
  * <p>
  * This implementation provides read-only access to the fingerprint counts.
- * Methods intended for mutable fingerprints are currently not supported.
+ * The methods that would modify the fingerprint ({@link #merge(ICountFingerprint)} and
+ * {@link #setBehaveAsBitFingerprint(boolean)}) throw an {@link UnsupportedOperationException}.
  */
 final class BiosynfoniCountFingerprint extends IntArrayCountFingerprint {
     public BiosynfoniCountFingerprint(List<List<int[]>> filteredMatches) {
@@ -1281,5 +1282,27 @@ final class BiosynfoniCountFingerprint extends IntArrayCountFingerprint {
             this.hitHashes[i] = hashes.get(i);
             this.numOfHits[i] = values.get(i);
         }
+    }
+
+    /**
+     * Not supported, since the fingerprint is read-only.
+     *
+     * @param fp the fingerprint that would be merged into this one
+     * @throws UnsupportedOperationException always
+     */
+    @Override
+    public void merge(ICountFingerprint fp) {
+        throw new UnsupportedOperationException("The Biosynfoni count fingerprint is read-only");
+    }
+
+    /**
+     * Not supported, since the fingerprint is read-only.
+     *
+     * @param behaveAsBitFingerprint whether the fingerprint would behave as a bit fingerprint
+     * @throws UnsupportedOperationException always
+     */
+    @Override
+    public void setBehaveAsBitFingerprint(boolean behaveAsBitFingerprint) {
+        throw new UnsupportedOperationException("The Biosynfoni count fingerprint is read-only");
     }
 }

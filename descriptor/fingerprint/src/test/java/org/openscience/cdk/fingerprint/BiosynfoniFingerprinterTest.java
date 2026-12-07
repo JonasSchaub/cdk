@@ -45,6 +45,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashSet;
+import java.util.Map;
 
 /**
  * Test class for {@link BiosynfoniFingerprinter}.
@@ -991,5 +992,36 @@ class BiosynfoniFingerprinterTest {
                         bfp.getRawFingerprint(pseudo));
             }
         }
+    }
+
+    /**
+     * Verifies that the raw fingerprint contains all key labels, also for an empty molecule, where every count is 0.
+     */
+    @Test
+    void testRawFingerprintAllKeys() throws CDKException {
+        Map<String, Integer> empty = this.biosynfoniFingerprinter.getRawFingerprint(
+                SilentChemObjectBuilder.getInstance().newAtomContainer());
+        Map<String, Integer> ethanol = this.biosynfoniFingerprinter.getRawFingerprint(
+                this.smilesParser.parseSmiles("CCO"));
+        Assertions.assertEquals(39, empty.size());
+        Assertions.assertEquals(ethanol.keySet(), empty.keySet());
+        Assertions.assertTrue(empty.values().stream().allMatch(count -> count == 0));
+        Assertions.assertEquals(0, this.biosynfoniFingerprinter.getCountFingerprint(
+                SilentChemObjectBuilder.getInstance().newAtomContainer()).numOfPopulatedbins());
+    }
+
+    /**
+     * Verifies that the count fingerprint is read-only: the methods that would modify it throw an
+     * {@link UnsupportedOperationException}, and the Tanimoto similarity can still be calculated.
+     */
+    @Test
+    void testCountFingerprintReadOnly() throws CDKException {
+        ICountFingerprint fingerprint = this.biosynfoniFingerprinter.getCountFingerprint(
+                this.smilesParser.parseSmiles("CCO"));
+        ICountFingerprint other = this.biosynfoniFingerprinter.getCountFingerprint(
+                this.smilesParser.parseSmiles("CCCO"));
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> fingerprint.merge(other));
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> fingerprint.setBehaveAsBitFingerprint(true));
+        Assertions.assertEquals(1.0, Tanimoto.calculate(fingerprint, fingerprint), 1e-9);
     }
 }
