@@ -320,15 +320,16 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
          * ending in a nitrogen atom.
          * </p>
          * <p>
-         * Refined pattern: the chain must not form a five-membered ring with the benzene ring, i.e. the benzene ring
-         * atom that carries the chain must not be part of a five-membered ring, and the chain is written with any-bond
-         * expressions. In the original pattern, the chain is written without bond symbols, i.e. with single or
-         * aromatic bonds, and may form a five-membered ring with the benzene ring, so that the pyrrole ring of every
-         * indole is matched as phenethylamine unit, as well as, e.g., 2-aminoindane. Like the ring condition of the
-         * phenyl patterns (see {@link #D_PHENYL_C3}), the condition refers to the benzene ring, but only to
-         * five-membered rings, so that isoquinolines, whose phenethylamine unit forms a six-membered ring with the
-         * benzene ring, are still matched, as are chains in five-membered rings that are not fused to the benzene
-         * ring, e.g. in 3-phenylpyrrolidine.
+         * Refined pattern: the benzene ring atom that carries the chain must not be part of a five-membered ring, i.e.
+         * the first chain carbon atom must not belong to a five-membered ring fused to the benzene ring, and the chain
+         * is written with any-bond expressions. In the original pattern, the chain is written without bond symbols,
+         * i.e. with single or aromatic bonds, and may form a five-membered ring with the benzene ring, so that the
+         * pyrrole ring of every indole is matched as phenethylamine unit, as well as, e.g., 2-aminoindane. The refined
+         * condition also excludes chains that leave such a ring after the first carbon atom, e.g. the side chain of
+         * gramine or of indan-1-ylmethanamine. Like the ring condition of the phenyl patterns (see
+         * {@link #D_PHENYL_C3}), the condition refers to the benzene ring, but only to five-membered rings, so that
+         * isoquinolines, whose phenethylamine unit forms a six-membered ring with the benzene ring, are still matched,
+         * as are chains in five-membered rings that are not fused to the benzene ring, e.g. in 3-phenylpyrrolidine.
          * </p>
          */
         D_PHENYL_C2N("d_phenylC2N_9",

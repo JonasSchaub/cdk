@@ -907,9 +907,12 @@ class BiosynfoniFingerprinterTest {
                 {"NCCc1c[nH]c2ccccc12", 10, 1, 0},
                 {"C1Cc2ccccc2CN1", 10, 1, 1},
                 {"NCCc1ccccc1", 10, 1, 1},
-                //chains that form a five-membered ring with the benzene ring are no phenethylamine units (key 10),
-                // chains in five-membered rings that are not fused to the benzene ring are
+                //chains whose first carbon atom belongs to a five-membered ring fused to the benzene ring
+                // (2-aminoindane, gramine, indan-1-ylmethanamine) are no phenethylamine units (key 10), chains in
+                // five-membered rings that are not fused to the benzene ring are
                 {"NC1Cc2ccccc2C1", 10, 2, 0},
+                {"CN(C)Cc1c[nH]c2ccccc12", 10, 2, 0},
+                {"NCC1CCc2ccccc12", 10, 1, 0},
                 {"c1ccccc1C1CCNC1", 10, 1, 1},
                 {"NC1CCCC1c1ccccc1", 10, 1, 1},
                 //phenyl units (keys 13 to 15) need an aromatic ring and a side chain outside of six-membered rings
