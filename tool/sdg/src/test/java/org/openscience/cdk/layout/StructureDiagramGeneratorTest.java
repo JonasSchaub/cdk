@@ -58,6 +58,7 @@ import org.openscience.cdk.stereo.StereoElementFactory;
 import org.openscience.cdk.templates.TestMoleculeFactory;
 import org.openscience.cdk.tools.LoggingToolFactory;
 import org.openscience.cdk.tools.manipulator.AtomContainerManipulator;
+import org.openscience.cdk.tools.manipulator.HydrogenState;
 import org.openscience.cdk.tools.manipulator.ReactionManipulator;
 
 import javax.vecmath.Point2d;
@@ -1289,6 +1290,8 @@ class StructureDiagramGeneratorTest {
             if (isCrossing(mol.getBond(i), mol.getBond(11)))
                 numCrossing++;
         }
+
+        Assertions.assertEquals(2, numCrossing);
     }
 
     @Test
@@ -1543,5 +1546,54 @@ class StructureDiagramGeneratorTest {
                            is(greaterThan(SDG.getBondLength() / 4)));
             }
         }
+    }
+
+    @Test
+    void testGenerateMissing() throws CDKException {
+        String smi = "C1=CC=CC=C1C(=O)O |(7.374,-7.546,;;8.708,-9.856,;10.041,-9.086,;10.041,-7.546,;8.708,-6.776,;;;)|";
+        SmilesParser smipar = new SmilesParser(SilentChemObjectBuilder.getInstance());
+        IAtomContainer mol = smipar.parseSmiles(smi);
+        int acount = mol.getAtomCount();
+        Point2d[] before = new Point2d[acount];
+        for (int i = 0; i < acount; i++) {
+            Point2d p = mol.getAtom(i).getPoint2d();
+            before[i] = p != null ? new Point2d(p) : p;
+        }
+        StructureDiagramGenerator.generateMissing(mol);
+        for (int i=0; i<acount; i++) {
+            if (before[i] == null) {
+                // missing coordinates are now generated
+                Assertions.assertNotNull(mol.getAtom(i).getPoint2d());
+            } else {
+                // old coordinates are unchanged
+                Point2d p = mol.getAtom(i).getPoint2d();
+                Assertions.assertEquals(before[i].x, p.x, 0.0001);
+                Assertions.assertEquals(before[i].y, p.y, 0.0001);
+            }
+        }
+    }
+
+    @Test
+    void testTerminalAlignment() throws CDKException {
+        String smi = "O=C1C=C2[C@](C)(CC1)[C@H]3CC[C@]4(C)[C@H](CC[C@H]4[C@@H]3CC2)O";
+        SmilesParser smipar = new SmilesParser(SilentChemObjectBuilder.getInstance());
+        IAtomContainer mol = smipar.parseSmiles(smi);
+        AtomContainerManipulator.normalizeHydrogens(mol, HydrogenState.Depiction);
+        StructureDiagramGenerator.generate(mol);
+        int count = 0;
+        for (IAtom atom : mol.atoms()) {
+            if (atom.getBondCount() == 1 &&
+                atom.getAtomicNumber() != IElement.O) {
+                ++count;
+                IBond bond = atom.bonds().iterator().next();
+                Point2d pB = bond.getBegin().getPoint2d();
+                Point2d pE = bond.getEnd().getPoint2d();
+                Assertions.assertEquals(pB.x, pE.x, 0.01);
+                Assertions.assertEquals(StructureDiagramGenerator.DEFAULT_BOND_LENGTH,
+                                        Math.abs(pB.y - pE.y),
+                                        0.01);
+            }
+        }
+        Assertions.assertEquals(5, count);
     }
 }

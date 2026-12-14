@@ -78,6 +78,29 @@ class CxSmilesParserTest {
     }
 
     @Test
+    void atomLabelsLiteralAmpersand() {
+        CxSmilesState state = new CxSmilesState();
+        assertThat(CxSmilesParser.processCx("|$a&b;c$|", state), is(not(-1)));
+        assertThat(state.atomLabels, hasEntry(0, "a&b"));
+        assertThat(state.atomLabels, hasEntry(1, "c"));
+    }
+
+    @Test
+    void atomLabelsBareAmpersand() {
+        CxSmilesState state = new CxSmilesState();
+        assertThat(CxSmilesParser.processCx("|$&$|", state), is(not(-1)));
+        assertThat(state.atomLabels, hasEntry(0, "&"));
+    }
+
+    @Test
+    void escapedAtomLabels3() {
+        CxSmilesState state = new CxSmilesState();
+        assertThat(CxSmilesParser.processCx("|$&#58;;&#38;$|", state), is(not(-1)));
+        assertThat(state.atomLabels, hasEntry(0, ":"));
+        assertThat(state.atomLabels, hasEntry(1, "&"));
+    }
+
+    @Test
     void atomValues() {
         CxSmilesState state = new CxSmilesState();
         assertThat(CxSmilesParser.processCx("|$_AV:;;;5;;;;;8$|", state), is(not(-1)));
@@ -103,6 +126,12 @@ class CxSmilesParserTest {
     void atomLabelsTruncated3() {
         CxSmilesState state = new CxSmilesState();
         assertThat(CxSmilesParser.processCx("|$;;;Het;$", state), is(-1));
+    }
+
+    @Test
+    void atomLabelsTruncatedUnderscore() {
+        CxSmilesState state = new CxSmilesState();
+        assertThat(CxSmilesParser.processCx("|$_", state), is(-1));
     }
 
     @Test
