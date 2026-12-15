@@ -414,9 +414,8 @@ final class CxSmilesParser {
                                                                                      Collections.singletonList(aidx),
                                                                                      lowerBound + "-" + upperBound,
                                                                                      "ht");
-            for (int i = 2; i < vals.size(); i++) {
-                sgroup.bonds.add(vals.get(i));
-            }
+            if (vals.size() > 2)
+                sgroup.outerAtoms = vals.subList(2, vals.size());
             state.mysgroups.add(sgroup);
             result = true;
 
@@ -677,13 +676,13 @@ final class CxSmilesParser {
                     if (iter.nextIf('D')) {
                         if (!iter.nextIf(':'))
                             return -1;
-                        if (!processWedges(iter, state, IBond.Display.WedgeBegin))
+                        if (!processWedges(iter, state, IBond.Display.WedgedHashBegin))
                             return -1;
                     }
                     else if (iter.nextIf('U')) {
                         if (!iter.nextIf(':'))
                             return -1;
-                        if (!processWedges(iter, state, IBond.Display.WedgedHashBegin))
+                        if (!processWedges(iter, state, IBond.Display.WedgeBegin))
                             return -1;
                     }
                     break;

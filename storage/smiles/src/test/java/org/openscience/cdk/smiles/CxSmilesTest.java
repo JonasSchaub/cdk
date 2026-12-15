@@ -55,6 +55,7 @@ import java.util.List;
 import static org.hamcrest.CoreMatchers.instanceOf;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
@@ -191,6 +192,16 @@ class CxSmilesTest {
         assertThat(mol.getAtom(0).getPoint3d(), is(new Point3d(0, 1, 1)));
         assertThat(mol.getAtom(1).getPoint3d(), is(new Point3d(0, 2, 1)));
         assertThat(mol.getAtom(2).getPoint3d(), is(new Point3d(0, 3, 1)));
+    }
+
+    @Test
+    void cxWedgedBondsPreserveDirectionAtTheNamedAtom() throws InvalidSmilesException {
+        String coords = "(1.5,1.29904,;0.75,0,;1.5,-1.29904,;"
+                      + "-0.75,0,;-1.5,1.29904,;-1.5,-1.29904,)";
+        IAtomContainer up = smipar.parseSmiles("C[C@@H](N)C(=O)O |" + coords + ",wU:1.0|");
+        IAtomContainer down = smipar.parseSmiles("C[C@H](N)C(=O)O |" + coords + ",wD:1.0|");
+        assertThat(up.getBond(0).getDisplay(), is(IBond.Display.WedgeEnd));
+        assertThat(down.getBond(0).getDisplay(), is(IBond.Display.WedgedHashEnd));
     }
 
     @Test
@@ -557,8 +568,19 @@ class CxSmilesTest {
         SmilesGenerator sg = new SmilesGenerator(SmiFlavor.Default);
         Assertions.assertEquals("C1NC(O)NC1 |Sg:n:2,3:1-3:ht|", sg.create(mol));
 
-        mol = smipar.parseSmiles("C1NC(O)NC1 |LN:2:1.3.1.3|");
+        mol = smipar.parseSmiles("C1NC(O)NC1 |LN:2:1.3.1.4|");
         Assertions.assertEquals("C1NC(O)NC1 |Sg:n:2,3:1-3:ht|", sg.create(mol));
+        assertThat(Sgroup.get(mol).get(0).getBonds(),
+                   containsInAnyOrder(mol.getBond(mol.getAtom(2), mol.getAtom(1)),
+                                      mol.getBond(mol.getAtom(2), mol.getAtom(4))));
+    }
+
+    @Test
+    void linkNodeInChainWithExplicitOuterAtoms() throws CDKException {
+        IAtomContainer mol = smipar.parseSmiles("CCCCC |LN:3:1.3.2.4|");
+        List<Sgroup> sgroups = Sgroup.get(mol, SgroupType.CtabStructureRepeatUnit);
+        assertThat(sgroups.size(), is(1));
+        assertThat(sgroups.get(0).getAtoms(), containsInAnyOrder(mol.getAtom(3)));
     }
 
     @Test
