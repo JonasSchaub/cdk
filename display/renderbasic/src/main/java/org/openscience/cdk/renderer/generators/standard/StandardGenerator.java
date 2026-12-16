@@ -49,6 +49,7 @@ import org.openscience.cdk.renderer.elements.path.Close;
 import org.openscience.cdk.renderer.elements.path.LineTo;
 import org.openscience.cdk.renderer.elements.path.MoveTo;
 import org.openscience.cdk.renderer.elements.path.PathElement;
+import org.openscience.cdk.renderer.font.IFontManager;
 import org.openscience.cdk.renderer.generators.BasicSceneGenerator;
 import org.openscience.cdk.renderer.generators.IGenerator;
 import org.openscience.cdk.renderer.generators.IGeneratorParameter;
@@ -58,7 +59,10 @@ import org.openscience.cdk.sgroup.SgroupType;
 
 import javax.vecmath.Point2d;
 import javax.vecmath.Vector2d;
-import java.awt.*;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Shape;
+import java.awt.font.TextAttribute;
 import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Point2D;
@@ -66,9 +70,11 @@ import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 
@@ -139,8 +145,9 @@ public final class StandardGenerator implements IGenerator<IAtomContainer> {
      */
     public final static String          ITALIC_DISPLAY_PREFIX = "std.itl:";
 
-    private final Font                  font;
-    private final StandardAtomGenerator atomGenerator;
+    private boolean fontOveride;
+    private Font                  font;
+    private StandardAtomGenerator atomGenerator;
 
     public enum Alignment {
         /**
@@ -210,7 +217,46 @@ public final class StandardGenerator implements IGenerator<IAtomContainer> {
             sgroupFontScale                        = new SgroupFontScale(), omitMajorIsotopes = new OmitMajorIsotopes(),
             forceDelocalised                       = new ForceDelocalisedBondDisplay(), delocaliseDonuts = new DelocalisedDonutsBondDisplay(),
             deuteriumSymbol                        = new DeuteriumSymbol(), pseudoFontStyle = new PseudoFontStyle(),
-            rGroupBoxColors                        = new RGroupBoxColors();
+            rGroupBoxColors                        = new RGroupBoxColors(), fontName = new BasicSceneGenerator.FontName(),
+            fontStyle                              = new BasicSceneGenerator.FontStyleSet(), fontSize = new BasicSceneGenerator.FontSize();
+
+
+    public static Map<TextAttribute, Object> toTextAttrs(Set<IFontManager.FontStyle> styles) {
+        Map<TextAttribute, Object> fontAttr = new HashMap<>();
+        if (styles.contains(IFontManager.FontStyle.ITALIC))
+            fontAttr.put(TextAttribute.POSTURE, TextAttribute.POSTURE_OBLIQUE);
+        if (styles.contains(IFontManager.FontStyle.BOLD))
+            fontAttr.put(TextAttribute.WEIGHT, TextAttribute.WEIGHT_BOLD);
+        if (styles.contains(IFontManager.FontStyle.UNDERLINE))
+            fontAttr.put(TextAttribute.UNDERLINE, TextAttribute.UNDERLINE_ON);
+        if (styles.contains(IFontManager.FontStyle.STRIKETHROUGH))
+            fontAttr.put(TextAttribute.STRIKETHROUGH, TextAttribute.STRIKETHROUGH_ON);
+        // note you can't have super+sub script
+        if (styles.contains(IFontManager.FontStyle.SUPERSCRIPT))
+            fontAttr.put(TextAttribute.SUPERSCRIPT, TextAttribute.SUPERSCRIPT_SUPER);
+        if (styles.contains(IFontManager.FontStyle.SUBSCRIPT))
+            fontAttr.put(TextAttribute.SUPERSCRIPT, TextAttribute.SUPERSCRIPT_SUB);
+        return fontAttr;
+    }
+
+    private boolean sameFont(RendererModel opts) {
+        if (!font.getName().equals(opts.get(BasicSceneGenerator.FontName.class)))
+            return false;
+        if (Math.abs(font.getSize2D() - opts.get(BasicSceneGenerator.FontSize.class)) >= 0.5)
+            return false;
+        Map<TextAttribute,Object> attrs = toTextAttrs(opts.get(BasicSceneGenerator.FontStyleSet.class));
+        for (Map.Entry<TextAttribute,?> e : font.getAttributes().entrySet()) {
+            Object o = attrs.get(e.getKey());
+            if (o == null) continue;
+            if (!Objects.equals(e.getValue(), attrs.get(e.getKey())))
+                return false;
+        }
+        return true;
+    }
+
+    public StandardGenerator() {
+        fontOveride = true;
+    }
 
     /**
      * Create a new standard generator that utilises the specified font to display atom symbols.
@@ -219,6 +265,7 @@ public final class StandardGenerator implements IGenerator<IAtomContainer> {
      */
     public StandardGenerator(Font font) {
         this.font = font;
+        this.fontOveride = false;
         this.atomGenerator = new StandardAtomGenerator(font);
     }
 
@@ -230,9 +277,20 @@ public final class StandardGenerator implements IGenerator<IAtomContainer> {
 
         if (container.getAtomCount() == 0) return new ElementGroup();
 
+        // refresh font if needed
+        if (font == null || fontOveride && !sameFont(parameters)) {
+            font = new Font(parameters.get(BasicSceneGenerator.FontName.class),
+                            Font.PLAIN,
+                            10);
+            font = font.deriveFont(parameters.get(BasicSceneGenerator.FontSize.class));
+            Map<TextAttribute,Object> attrs = toTextAttrs(parameters.get(BasicSceneGenerator.FontStyleSet.class));
+            if (!attrs.isEmpty())
+                font = font.deriveFont(attrs);
+            atomGenerator = new StandardAtomGenerator(font);
+        }
+
         Map<IAtom,String> symbolRemap = new HashMap<>();
         StandardSgroupGenerator.prepareDisplayShortcuts(container, symbolRemap);
-
 
         final double scale = parameters.get(BasicSceneGenerator.Scale.class);
 
@@ -255,15 +313,17 @@ public final class StandardGenerator implements IGenerator<IAtomContainer> {
         donutGenerator.generate();
 
         String enantiomerText = determineEnantiomerText(container);
+        Map<IChemObject,String> stereoGroupLabels = Collections.emptyMap();
         if (enantiomerText == null) {
             // no global 'enantiomer text' add them per atom if exists
-            addStereoGroupAnnotations(container);
+            stereoGroupLabels = getStereoGroupLabel(container);
         }
 
         AtomSymbol[] symbols = generateAtomSymbols(container, symbolRemap,
                                                    visibility, parameters,
                                                    annotations, foreground,
-                                                   stroke, donutGenerator);
+                                                   stroke, donutGenerator,
+                                                   stereoGroupLabels);
         IRenderingElement[] bondElements;
         bondElements = StandardBondGenerator.generateBonds(container, symbols,
                                                            parameters, stroke,
@@ -550,9 +610,10 @@ public final class StandardGenerator implements IGenerator<IAtomContainer> {
      * Adds &1 and or1 to each atom in the those stereo groups.
      * @param container the container
      */
-    private void addStereoGroupAnnotations(IAtomContainer container) {
+    private Map<IChemObject,String> getStereoGroupLabel(IAtomContainer container) {
+        Map<IChemObject,String> labels = new HashMap<>();
         for (IStereoElement<?,?> se : container.stereoElements()) {
-            // tetrahedral only
+            // for now, we just annotated tetrahedral only
             if (se.getConfigClass() == IStereoElement.TH) {
                 int groupInfo = se.getGroupInfo();
                 if (groupInfo != 0) {
@@ -573,16 +634,16 @@ public final class StandardGenerator implements IGenerator<IAtomContainer> {
 
                     // attach it to the central atom
                     IAtom focus = (IAtom) se.getFocus();
-                    String annotation = focus.getProperty(StandardGenerator.ANNOTATION_LABEL);
+                    String annotation = labels.get(focus);
                     if (annotation == null)
                         annotation = label;
                     else
                         annotation += ";" + label;
-                    focus.setProperty(StandardGenerator.ANNOTATION_LABEL,
-                                      annotation);
+                    labels.put(focus, annotation);
                 }
             }
         }
+        return labels;
     }
 
     /**
@@ -641,7 +702,8 @@ public final class StandardGenerator implements IGenerator<IAtomContainer> {
                                              ElementGroup annotations,
                                              Color foreground,
                                              double stroke,
-                                             StandardDonutGenerator donutGen) {
+                                             StandardDonutGenerator donutGen,
+                                             Map<IChemObject,String> extraLabels) {
 
         final double scale = parameters.get(BasicSceneGenerator.Scale.class);
         final double annDist = parameters.get(AnnotationDistance.class)
@@ -740,8 +802,16 @@ public final class StandardGenerator implements IGenerator<IAtomContainer> {
             }
 
             String label = null;
-            if (!isHidden(atom))
+            if (!isHidden(atom)) {
                 label = getAnnotationLabel(atom);
+                String extraLabel = extraLabels.get(atom);
+                if (extraLabel != null) {
+                    if (label != null)
+                        label = label + ";" + extraLabel;
+                    else
+                        label = extraLabel;
+                }
+            }
             if (label != null && !label.isEmpty()) {
 
                 // to ensure consistent draw distance we need to adjust the annotation distance
@@ -950,7 +1020,7 @@ public final class StandardGenerator implements IGenerator<IAtomContainer> {
         return Arrays.asList(atomColor, visibility, strokeRatio, separationRatio, wedgeRatio, marginRatio,
                              hatchSections, dashSections, waveSections, fancyBoldWedges, fancyHashedWedges, highlighting, glowWidth,
                              annCol, annDist, annFontSize, sgroupBracketDepth, sgroupFontScale, omitMajorIsotopes, forceDelocalised, delocaliseDonuts,
-                             deuteriumSymbol, pseudoFontStyle, rGroupBoxColors);
+                             deuteriumSymbol, pseudoFontStyle, rGroupBoxColors, fontName, fontSize, fontStyle);
     }
 
     static String getAnnotationLabel(IChemObject chemObject) {

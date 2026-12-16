@@ -28,6 +28,7 @@ import org.openscience.cdk.renderer.generators.parameter.AbstractGeneratorParame
 
 import java.awt.Color;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 
 /**
@@ -224,7 +225,11 @@ public class BasicSceneGenerator implements IGenerator<IAtomContainer> {
 
     private final IGeneratorParameter<Double> margin = new Margin();
 
-    /** The font style to use for text. */
+    /**
+     * The font style to use for text.
+     * @deprecated use {@link FontStyleSet} which allows combinations of styles
+     */
+    @Deprecated
     public static class UsedFontStyle extends AbstractGeneratorParameter<FontStyle> {
 
         /** Returns the default value.
@@ -235,7 +240,25 @@ public class BasicSceneGenerator implements IGenerator<IAtomContainer> {
         }
     }
 
+    /**
+     * @deprecated use {@link FontStyleSet} which allows combinations of styles
+     */
+    @Deprecated
     private final IGeneratorParameter<FontStyle> fontStyle = new UsedFontStyle();
+
+    public static class FontStyleSet extends AbstractGeneratorParameter<EnumSet<FontStyle>> {
+
+        /**
+         * Returns the default value.
+         * @return an empty set
+         */
+        @Override
+        public EnumSet<FontStyle> getDefault() {
+            return EnumSet.noneOf(FontStyle.class);
+        }
+    }
+
+    private final IGeneratorParameter<?> fontStyleSet = new FontStyleSet();
 
     /**
      * Font to use for text.
@@ -251,6 +274,23 @@ public class BasicSceneGenerator implements IGenerator<IAtomContainer> {
     }
 
     private final IGeneratorParameter<String> fontName = new FontName();
+
+    /**
+     * Font size to use
+     */
+    public static class FontSize extends AbstractGeneratorParameter<Float> {
+
+        /**
+             * Returns the default font size (in points).
+         * @return Arial
+         */
+        @Override
+        public Float getDefault() {
+            return 15f;
+        }
+    }
+
+    private final IGeneratorParameter<Float> fontSize = new FontSize();
 
     /**
      * The zoom factor which is a user oriented parameter allowing the
@@ -288,7 +328,7 @@ public class BasicSceneGenerator implements IGenerator<IAtomContainer> {
     public List<IGeneratorParameter<?>> getParameters() {
         return Arrays.asList(new IGeneratorParameter<?>[]{backgroundColor, foregroundColor, hoverColor,
                                                           margin, useAntiAliasing,
-                                                          fontStyle, fontName, zoomFactor, scale, bondLength, fitToScreen, showMoleculeTitle, showTooltip,
+                                                          fontName, fontStyle, fontStyleSet, fontSize, zoomFactor, scale, bondLength, fitToScreen, showMoleculeTitle, showTooltip,
                                                           arrowHeadWidth, new ShowReactionTitle()});
     }
 }
