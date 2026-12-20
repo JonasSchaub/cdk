@@ -896,6 +896,12 @@ class BiosynfoniFingerprinterTest {
                 //ornithine and 2-aminoisobutyric acid are non-standard amino acids (key 4)
                 {"NCCC[C@H](N)C(=O)O", 4, 0, 1},
                 {"CC(C)(N)C(=O)O", 4, 0, 1},
+                //glutamine, missing in the side-chain list of the original pattern, is a standard amino acid (key 3) and
+                // no non-standard one (key 4), also as residue in a peptide
+                {"N[C@@H](CCC(N)=O)C(=O)O", 3, 0, 1},
+                {"N[C@@H](CCC(N)=O)C(=O)O", 4, 0, 0},
+                {"CC(=O)N[C@@H](CCC(N)=O)C(=O)NC", 3, 0, 1},
+                {"CC(=O)N[C@@H](CCC(N)=O)C(=O)NC", 4, 0, 0},
                 //glucopyranose is no open-chain hexose (key 5) or pentose (key 6), its anomeric hydroxyl group is counted
                 // (key 30); open-chain glucose is matched by both
                 {"OC[C@H]1OC(O)[C@H](O)[C@@H](O)[C@@H]1O", 5, 1, 0},
