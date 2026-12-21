@@ -389,9 +389,21 @@ class GeometryUtilTest extends CDKTestCase {
         IAtomContainer ac = DefaultChemObjectBuilder.getInstance().newInstance(IAtomContainer.class);
         ac.addAtom(atom1);
         ac.addAtom(atom2);
-        Point2d p = GeometryUtil.get2DCenter(ac.atoms());
+        Point2d p = GeometryUtil.get2DCenter(ac.atoms().iterator());
         Assertions.assertEquals(p.x, 1.0, .1);
         Assertions.assertEquals(p.y, 0.5, .1);
+    }
+
+    @Test
+    void testGet2DCenter_IteratorWithMissingCoordinates() {
+        IAtomContainer ac = DefaultChemObjectBuilder.getInstance().newAtomContainer();
+        ac.addAtom(new Atom("C", new Point2d(1, 1)));
+        ac.addAtom(new Atom("C", new Point2d(2, 3)));
+        ac.addAtom(new Atom("C", new Point2d(3, 2)));
+        ac.addAtom(new Atom("C"));
+
+        Assertions.assertThrows(IllegalArgumentException.class,
+                                () -> GeometryUtil.get2DCenter(ac.atoms().iterator()));
     }
 
     @Test
@@ -830,6 +842,21 @@ class GeometryUtilTest extends CDKTestCase {
     }
 
     @Test
+    void medianBondLengthWithSmallCapacity() {
+        IAtom origin = atomAt(new Point2d(0, 0));
+        List<IBond> bonds = Arrays.asList(
+                new Bond(origin, atomAt(new Point2d(4, 0))),
+                new Bond(origin, atomAt(new Point2d(1, 0))),
+                new Bond(origin, atomAt(new Point2d(2, 0))),
+                new Bond(origin, atomAt(new Point2d(3, 0))));
+        Assertions.assertAll(
+                () -> assertThat(GeometryUtil.getBondLengthMedian(bonds, 2), is(3.0)),
+                () -> assertThat(GeometryUtil.getBondLengthMedian(bonds, 2, -1), is(3.0)),
+                () -> assertThat(GeometryUtil.getBondLengthMedian(bonds, 0), is(3.0)),
+                () -> assertThat(GeometryUtil.getBondLengthMedian(bonds, 0, -1), is(3.0)));
+    }
+
+    @Test
     void medianBondLengthNoBonds() {
         Assertions.assertThrows(IllegalArgumentException.class, () -> {
             IAtomContainer container = DefaultChemObjectBuilder.getInstance().newAtomContainer();
@@ -1030,5 +1057,32 @@ class GeometryUtilTest extends CDKTestCase {
         IAtomContainer mol = smipar.parseSmiles("c12c3c4c5c1c6c7c8c2c9c%10c3c%11c%12c4c%13c%14c5c%15c6c%16c7c%17c%18c8c9c%19c%20c%10c%11c%21c%22c%12c%13c%23c%24c%14c%15c%25c%16c%26c%17c%27c%18c%19c%28c%20c%21c%29c%22c%23c%30c%24c%25c%26c%31c%27c%28c%29c%30%31 |(-1.18,4.19,;-1.25,3.95,;-2.89,2.89,;-3.4,2.51,;-2.35,3.5,;-1.85,2.36,;-0.24,2.34,;0.9,3.16,;0.62,4.13,;1.64,3.95,;1.44,3.76,;-0.18,3.78,;-0.22,2.55,;-1.68,1.63,;-3.12,1.86,;-3.79,0.18,;-4.25,-0.17,;-4.09,1.02,;-3.53,0.2,;-2.43,0.88,;-1.19,0.06,;0.04,0.83,;1.56,0.18,;2.62,0.94,;2.4,2.6,;2.78,2.95,;3.76,1.66,;3.54,1.5,;2.21,2.47,;1.25,1.8,;1.42,-0.1,;0.01,-0.96,;-1.58,-0.17,;-2.92,-1.05,;-2.52,-2.69,;-3,-2.99,;-3.85,-1.66,;-3.41,-1.49,;-2.24,-2.31,;-1.13,-1.6,;0.24,-2.29,;1.69,-1.43,;2.9,-1.69,;3.49,-0.25,;4.04,0.09,;4.04,-1.03,;3.71,-0.29,;2.72,-0.98,;2.01,-2.61,;0.36,-2.64,;-0.87,-3.45,;-0.47,-4.19,;-1.75,-3.85,;-1.41,-3.59,;0.2,-3.49,;1.42,-3.81,;2.81,-2.84,;3.34,-2.68,;2.44,-3.41,;1.21,-4.2,)| fullerene");
         List<Map.Entry<IBond,IBond>> crossing = GeometryUtil.intersectingBonds(mol);
         Assertions.assertEquals(22, crossing.size());
+    }
+
+    @Test
+    void findClosestInSpaceKeepsEquidistantAtoms() throws CDKException {
+        IAtomContainer mol = DefaultChemObjectBuilder.getInstance().newAtomContainer();
+        IAtom center = new Atom("C");
+        center.setPoint3d(new Point3d(0, 0, 0));
+        IAtom east = new Atom("O");
+        east.setPoint3d(new Point3d(1, 0, 0));
+        IAtom west = new Atom("N");
+        west.setPoint3d(new Point3d(-1, 0, 0));
+        IAtom far = new Atom("S");
+        far.setPoint3d(new Point3d(0, 2, 0));
+        mol.addAtom(center);
+        mol.addAtom(east);
+        mol.addAtom(west);
+        mol.addAtom(far);
+
+        // east and west are both exactly 1.0 from center; neither may be dropped
+        List<IAtom> closest = GeometryUtil.findClosestInSpace(mol, center, 3);
+        Assertions.assertEquals(3, closest.size());
+        Assertions.assertTrue(closest.contains(east));
+        Assertions.assertTrue(closest.contains(west));
+        Assertions.assertEquals(far, closest.get(2));
+
+        // the max limit still applies, closest first
+        Assertions.assertEquals(2, GeometryUtil.findClosestInSpace(mol, center, 2).size());
     }
 }

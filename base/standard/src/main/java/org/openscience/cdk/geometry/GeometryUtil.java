@@ -55,8 +55,6 @@ import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
 
 /**
  * A set of static utility classes for geometric calculations and operations. This class is
@@ -518,18 +516,18 @@ public final class GeometryUtil {
      *
      * @param atoms The Iterator of the given atoms
      * @return The center of the given atoms as Point2d
+     * @throws IllegalArgumentException if an atom has no 2D coordinates
      */
     public static Point2d get2DCenter(Iterator<IAtom> atoms) {
-        IAtom atom;
         double xsum = 0;
         double ysum = 0;
         int length = 0;
         while (atoms.hasNext()) {
-            atom = atoms.next();
-            if (atom.getPoint2d() != null) {
-                xsum += atom.getPoint2d().x;
-                ysum += atom.getPoint2d().y;
-            }
+            Point2d point = atoms.next().getPoint2d();
+            if (point == null)
+                throw new IllegalArgumentException("Atom has no 2D coordinates");
+            xsum += point.x;
+            ysum += point.y;
             ++length;
         }
         if (length == 0)
@@ -1349,24 +1347,25 @@ public final class GeometryUtil {
         if (originalPoint == null) {
             throw new CDKException("No point3d, but findClosestInSpace is working on point3ds");
         }
-        Map<Double, IAtom> atomsByDistance = new TreeMap<>();
+        // Keep a list rather than a map keyed by distance: atoms at exactly
+        // the same distance from the start atom must not overwrite each other.
+        List<Map.Entry<Double, IAtom>> atomsByDistance = new ArrayList<>();
         for (IAtom atom : container.atoms()) {
             if (!atom.equals(startAtom)) {
                 if (atom.getPoint3d() == null) {
                     throw new CDKException("No point3d, but findClosestInSpace is working on point3ds");
                 }
                 double distance = atom.getPoint3d().distance(originalPoint);
-                atomsByDistance.put(distance, atom);
+                atomsByDistance.add(new AbstractMap.SimpleEntry<>(distance, atom));
             }
         }
-        // FIXME: should there not be some sort here??
-        Set<Double> keySet = atomsByDistance.keySet();
-        Iterator<Double> keyIter = keySet.iterator();
+        atomsByDistance.sort(Comparator.comparing(Map.Entry::getKey));
         List<IAtom> returnValue = new ArrayList<>();
-        int i = 0;
-        while (keyIter.hasNext() && i < max) {
-            returnValue.add(atomsByDistance.get(keyIter.next()));
-            i++;
+        for (Map.Entry<Double, IAtom> entry : atomsByDistance) {
+            if (returnValue.size() >= max) {
+                break;
+            }
+            returnValue.add(entry.getValue());
         }
         return (returnValue);
     }
@@ -1812,7 +1811,8 @@ public final class GeometryUtil {
         if (!iter.hasNext())
             return defaultBondLength;
         int count = 0;
-        double[] lengths = new double[cap];
+        // ArrayList.DEFAULT_CAPACITY = 10
+        double[] lengths = new double[Math.max(cap, 10)];
         while (iter.hasNext()) {
             final IBond bond  = iter.next();
             final IAtom atom1 = bond.getBegin();
@@ -1822,8 +1822,10 @@ public final class GeometryUtil {
             if (p1 == null || p2 == null)
                 continue;
             if (p1.x != p2.x || p1.y != p2.y) {
-                if (count == lengths.length)
-                    lengths = Arrays.copyOf(lengths, count);
+                // grow the array 1.5x if at capacity
+                if (count == lengths.length) {                    
+                    lengths = Arrays.copyOf(lengths, count+(count>>>1));
+                }
                 lengths[count++] = p1.distance(p2);
             }
         }
@@ -1844,7 +1846,8 @@ public final class GeometryUtil {
         Iterator<IBond> iter = bonds.iterator();
         if (!iter.hasNext()) throw new IllegalArgumentException("No bonds");
         int count = 0;
-        double[] lengths = new double[cap];
+        // ArrayList.DEFAULT_CAPACITY = 10
+        double[] lengths = new double[Math.max(10, cap)];
         while (iter.hasNext()) {
             final IBond bond  = iter.next();
             final IAtom atom1 = bond.getBegin();
@@ -1854,8 +1857,10 @@ public final class GeometryUtil {
             if (p1 == null || p2 == null)
                 throw new IllegalArgumentException("An atom has no 2D coordinates.");
             if (p1.x != p2.x || p1.y != p2.y) {
-                if (count == lengths.length)
-                    lengths = Arrays.copyOf(lengths, count);
+                // grow the array 1.5x if at capacity
+                if (count == lengths.length) {                    
+                    lengths = Arrays.copyOf(lengths, count+(count>>>1));
+                }
                 lengths[count++] = p1.distance(p2);
             }
         }

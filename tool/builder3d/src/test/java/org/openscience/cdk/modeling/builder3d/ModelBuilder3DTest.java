@@ -25,12 +25,14 @@ import org.junit.jupiter.api.Test;
 import org.openscience.cdk.ChemFile;
 import org.openscience.cdk.ChemObject;
 import org.openscience.cdk.DefaultChemObjectBuilder;
+import org.openscience.cdk.config.Isotopes;
 import org.openscience.cdk.exception.CDKException;
 import org.openscience.cdk.geometry.GeometryUtil;
 import org.openscience.cdk.interfaces.IAtom;
 import org.openscience.cdk.interfaces.IAtomContainer;
 import org.openscience.cdk.interfaces.IBond;
 import org.openscience.cdk.interfaces.IChemObjectBuilder;
+import org.openscience.cdk.interfaces.IElement;
 import org.openscience.cdk.io.MDLV2000Reader;
 import org.openscience.cdk.layout.StructureDiagramGenerator;
 import org.openscience.cdk.silent.SilentChemObjectBuilder;
@@ -41,6 +43,7 @@ import org.openscience.cdk.tools.manipulator.HydrogenState;
 
 import javax.vecmath.Point2d;
 import javax.vecmath.Point3d;
+import javax.vecmath.Vector3d;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintWriter;
@@ -134,6 +137,34 @@ class ModelBuilder3DTest {
             Assertions.assertNotNull(mol.getAtom(i).getPoint3d());
         }
         checkAverageBondLength(mol);
+    }
+
+    @Test
+    void testModelBuilder3D_sulfonylOxygensDoNotCoincide() throws Exception {
+        IChemObjectBuilder builder = DefaultChemObjectBuilder.getInstance();
+        IAtomContainer mol = new SmilesParser(builder).parseSmiles("CS(C)(=O)=O");
+        AtomContainerManipulator.normalizeHydrogens(mol, HydrogenState.Explicit);
+        mol = ModelBuilder3D.getInstance(builder).generate3DCoordinates(mol, false);
+        double distance = mol.getAtom(3).getPoint3d().distance(mol.getAtom(4).getPoint3d());
+        Assertions.assertTrue(distance > 1.0, "Oxygen separation was " + distance + " angstroms");
+    }
+
+    @Test
+    void testModelBuilder3D_carbonylStaysTrigonal() throws Exception {
+        IChemObjectBuilder builder = DefaultChemObjectBuilder.getInstance();
+        IAtomContainer mol = new SmilesParser(builder).parseSmiles("CC(=O)[H]");
+        AtomContainerManipulator.normalizeHydrogens(mol, HydrogenState.Explicit);
+        mol = ModelBuilder3D.getInstance(builder).generate3DCoordinates(mol, false);
+        Point3d center = mol.getAtom(1).getPoint3d();
+        Vector3d methylBond = new Vector3d(mol.getAtom(0).getPoint3d());
+        Vector3d oxygenBond = new Vector3d(mol.getAtom(2).getPoint3d());
+        Vector3d hydrogenBond = new Vector3d(mol.getAtom(3).getPoint3d());
+        methylBond.sub(center);
+        oxygenBond.sub(center);
+        hydrogenBond.sub(center);
+        Assertions.assertEquals(120.0, Math.toDegrees(methylBond.angle(hydrogenBond)), 0.001);
+        Assertions.assertEquals(2 * Math.PI, methylBond.angle(oxygenBond)
+                + oxygenBond.angle(hydrogenBond) + hydrogenBond.angle(methylBond), 0.000001);
     }
 
     @Test
@@ -285,6 +316,38 @@ class ModelBuilder3DTest {
         checkAverageBondLength(methanol);
         Assertions.assertEquals("carbon1", carbon1.getID());
         Assertions.assertEquals("oxygen1", oxygen1.getID());
+    }
+
+    @Test
+    void testModelBuilder3D_keepsElements() throws Exception {
+        IChemObjectBuilder builder = DefaultChemObjectBuilder.getInstance();
+        ModelBuilder3D mb3d = ModelBuilder3D.getInstance(builder);
+        SmilesParser smipar = new SmilesParser(builder);
+        for (String smi : new String[]{"CSC", "c1ccsc1", "CS(C)=O", "CP(C)C", "CS(C)(=O)=O"}) {
+            IAtomContainer mol = smipar.parseSmiles(smi);
+            AtomContainerManipulator.normalizeHydrogens(mol, HydrogenState.Explicit);
+            Integer[] atomicNumbers = new Integer[mol.getAtomCount()];
+            for (int i = 0; i < atomicNumbers.length; i++)
+                atomicNumbers[i] = mol.getAtom(i).getAtomicNumber();
+            mol = mb3d.generate3DCoordinates(mol, false);
+            for (int i = 0; i < atomicNumbers.length; i++)
+                Assertions.assertEquals(atomicNumbers[i], mol.getAtom(i).getAtomicNumber(), smi + " atom " + i);
+        }
+    }
+
+    @Test
+    void testModelBuilder3D_exactMasses() throws Exception {
+        IChemObjectBuilder builder = DefaultChemObjectBuilder.getInstance();
+        IAtomContainer mol = new SmilesParser(builder).parseSmiles("[13CH3]SC");
+        AtomContainerManipulator.normalizeHydrogens(mol, HydrogenState.Explicit);
+        Double carbon13 = Isotopes.get(IElement.C, 13).getExactMass();
+        mol.getAtom(0).setExactMass(carbon13);
+
+        ModelBuilder3D.getInstance(builder).generate3DCoordinates(mol, false);
+
+        Assertions.assertEquals(carbon13, mol.getAtom(0).getExactMass());
+        Assertions.assertNotEquals(12.0, mol.getAtom(1).getExactMass());
+        Assertions.assertEquals(12.0, mol.getAtom(2).getExactMass());
     }
 
     /*

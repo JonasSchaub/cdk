@@ -179,7 +179,7 @@ public class StereoTool {
     public static boolean allCoplanar(Vector3d planeNormal, Point3d pointInPlane, Point3d... points) {
         for (Point3d point : points) {
             double distance = StereoTool.signedDistanceToPlane(planeNormal, pointInPlane, point);
-            if (distance < PLANE_TOLERANCE) {
+            if (Math.abs(distance) < PLANE_TOLERANCE) {
                 continue;
             } else {
                 return false;
@@ -216,7 +216,7 @@ public class StereoTool {
 
         // check that CDEF are in a plane
         Vector3d normal = new Vector3d();
-        isSquarePlanar(pointC, pointD, pointE, pointF, normal);
+        if (!isSquarePlanar(pointC, pointD, pointE, pointF, normal)) return false;
 
         // now check rotation in relation to the first atom
         Vector3d vectorAB = new Vector3d(pointA);
