@@ -21,7 +21,7 @@
  *
  * You should have received a copy of the GNU Lesser General Public License
  * along with this program; if not, write to the Free Software
- * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 U
+ * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 package org.openscience.cdk.fingerprint;
 
@@ -45,6 +45,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -55,11 +56,13 @@ import java.util.Map;
  * biosynthesis-informed, and interpretable fingerprint specifically designed
  * for natural products and natural product-inspired molecules.
  * Look at the <a href="https://github.com/lucinamay/biosynfoni">
- * Original Python implementation</a> for more context.
+ * original Python implementation</a> for more context.
  * <p>
- * The fingerprint consists of a predefined set of SMARTS patterns describing
- * biosynthetically relevant structural motifs. Each SMARTS pattern corresponds
- * to one fingerprint position (feature key). There are 39 SMARTS used.
+ * The fingerprint consists of 39 predefined substructure keys describing
+ * biosynthetically relevant structural motifs, each corresponding to one
+ * fingerprint position. The keys are defined by SMARTS patterns; in the refined
+ * fingerprint (see below), the 8 carbocycle keys are matched by ring perception
+ * instead.
  * </p>
  *
  * <p>
@@ -69,7 +72,8 @@ import java.util.Map;
  *   <li><b>Bit fingerprint</b>: a bit is set if at least one match for the
  *       corresponding SMARTS pattern exists.</li>
  *   <li><b>Count fingerprint</b>: stores the number of accepted matches for
- *       each SMARTS pattern. This is the default fingerprint representation described in the reference publication.</li>
+ *       each SMARTS pattern. This is the default fingerprint representation described in the reference
+ *       publication.</li>
  * </ul>
  *
  *
@@ -97,15 +101,16 @@ import java.util.Map;
  *
  * <p><b>Original and refined fingerprint:</b> several SMARTS patterns of the reference implementation (version
  * {@code full_1103}) match more or fewer substructures than the definitions of their keys (name and explanation in the
- * reference implementation) describe, and some patterns leave room for chemical interpretation. Therefore, two pattern sets are available, which
- * are chosen for the whole fingerprinter at once via the constructor parameter {@code isOriginalFingerprint} (see
- * {@link #isOriginalFingerprint()}):
+ * reference implementation) describe, and some patterns leave room for chemical interpretation. Therefore, two
+ * pattern sets are available, which are chosen for the whole fingerprinter at once via the constructor parameter
+ * {@code isOriginalFingerprint} (see {@link #isOriginalFingerprint()}):
  * </p>
  * <ul>
  *   <li><b>Refined fingerprint</b> (default, {@code isOriginalFingerprint = false}): the refined patterns follow the
  *   key definitions more closely. They differ from the original ones in 14 SMARTS patterns and in the matching of the
  *   8 ring keys, which are matched by ring perception in the refined fingerprint instead of by SMARTS patterns as in
- *   the original one (see {@link BiosynfoniKey#getRingSize()}); the other 17 keys are identical. The fingerprint keeps its 39 positions and their order.</li>
+ *   the original one (see {@link BiosynfoniKey#getRingSize()}); the other 17 keys are identical. The fingerprint
+ *   keeps its 39 positions and their order.</li>
  *   <li><b>Original fingerprint</b> ({@code isOriginalFingerprint = true}): the original patterns of the reference
  *   implementation, which reproduce its counts apart from the differences listed below.</li>
  * </ul>
@@ -159,15 +164,22 @@ import java.util.Map;
  *      bonds based on the canonical labels of {@link Canon}), so that the fingerprint does not depend on the input
  *      atom order. If several selections of non-overlapping matches are possible, the selected one can therefore
  *      differ from the one of the reference implementation. The inter-substructure overlap filter does not need a
- *      canonical atom order and gives the same results as the reference implementation, because it blocks the atoms
- *      of all accepted matches of the previous SMARTS patterns and checks each match of the current SMARTS pattern
- *      independently of the other ones.
+ *      canonical atom order and gives the same results as the reference implementation (apart from the match limit
+ *      described below), because it blocks the atoms of all accepted matches of the previous SMARTS patterns and
+ *      checks each match of the current SMARTS pattern independently of the other ones.
  *   </li>
  *   <li>
- *       Unlike the reference Python implementation, count fingerprints are returned as an {@link IntArrayCountFingerprint}.
- *       Consequently, features with a count of zero are omitted from the underlying representation
- *       instead of being stored explicitly. This way, the fingerprint can be used with {@link org.openscience.cdk.similarity.Tanimoto}, whose
- *       count version is the counted Tanimoto similarity of the reference publication.
+ *       The reference implementation uses the default limit of 1000 matches per SMARTS pattern of RDKit's
+ *       {@code GetSubstructMatches}, so that further matches of a key are ignored there, e.g. it counts 1000 instead
+ *       of 1499 ethyl units in an unbranched chain of 1500 carbon atoms. This implementation considers all matches;
+ *       the difference only concerns very large molecules.
+ *   </li>
+ *   <li>
+ *       Unlike the reference Python implementation, count fingerprints are returned as an
+ *       {@link IntArrayCountFingerprint}, whose {@link ICountFingerprint#size()} is the number of keys (39).
+ *       Consequently, features with a count of zero are omitted from the underlying representation instead of being
+ *       stored explicitly. This way, the fingerprint can be used with {@link org.openscience.cdk.similarity.Tanimoto},
+ *       whose count version is the counted Tanimoto similarity of the reference publication.
  *   </li>
  *   <li>
  *       Matching can always differ because the toolkits use different aromaticity models, e.g. five-membered rings
@@ -769,7 +781,7 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
     private final SmartsPattern[] smartsPatterns;
 
     /**
-     * Number of SMARTS patterns.
+     * Number of keys, i.e. of fingerprint positions.
      */
     private static final int FINGERPRINT_SIZE = BiosynfoniKey.values().length;
 
@@ -802,24 +814,24 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
      * the specified overlap filtering configuration.
      *
      * @param intraSubOverlapToggle whether intra-substructure overlap filtering is enabled
-     * @param interSubOverLapToggle whether inter-substructure overlap filtering is enabled
+     * @param interSubOverlapToggle whether inter-substructure overlap filtering is enabled
      */
-    public BiosynfoniFingerprinter(boolean intraSubOverlapToggle, boolean interSubOverLapToggle) {
-        this(intraSubOverlapToggle, interSubOverLapToggle, BiosynfoniFingerprinter.IS_ORIGINAL_FINGERPRINT_DEFAULT);
+    public BiosynfoniFingerprinter(boolean intraSubOverlapToggle, boolean interSubOverlapToggle) {
+        this(intraSubOverlapToggle, interSubOverlapToggle, BiosynfoniFingerprinter.IS_ORIGINAL_FINGERPRINT_DEFAULT);
     }
 
     /**
      * Creates a Biosynfoni fingerprinter with the specified overlap filtering configuration and pattern set.
      *
      * @param intraSubOverlapToggle whether intra-substructure overlap filtering is enabled
-     * @param interSubOverLapToggle whether inter-substructure overlap filtering is enabled
+     * @param interSubOverlapToggle whether inter-substructure overlap filtering is enabled
      * @param isOriginalFingerprint whether the original SMARTS patterns of the reference implementation are used
      *                              instead of the refined ones (default {@code false}, see
      *                              {@link #IS_ORIGINAL_FINGERPRINT_DEFAULT} and {@link #isOriginalFingerprint()})
      */
-    public BiosynfoniFingerprinter(boolean intraSubOverlapToggle, boolean interSubOverLapToggle,
+    public BiosynfoniFingerprinter(boolean intraSubOverlapToggle, boolean interSubOverlapToggle,
                                    boolean isOriginalFingerprint) {
-        this.interSubOverlapToggle = interSubOverLapToggle;
+        this.interSubOverlapToggle = interSubOverlapToggle;
         this.intraSubOverlapToggle = intraSubOverlapToggle;
         this.isOriginalFingerprint = isOriginalFingerprint;
 
@@ -886,24 +898,20 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
         if (container == null) {
             throw new NullPointerException("container must not be null");
         }
-
-        List<List<int[]>> filteredMatches = new ArrayList<>(BiosynfoniFingerprinter.FINGERPRINT_SIZE);
-
-        if (container.isEmpty()) {
-            return BiosynfoniFingerprinter.createCountFingerprint(filteredMatches);
-        }
-
-        filteredMatches = this.getFilteredMatches(container);
-
-        return BiosynfoniFingerprinter.createCountFingerprint(filteredMatches);
+        return BiosynfoniFingerprinter.createCountFingerprint(container.isEmpty()
+                ? Collections.<List<int[]>>emptyList() : this.getFilteredMatches(container));
     }
 
     /**
      * Creates the count fingerprint from the accepted matches of every key: the hash of a key is its fingerprint
      * position and its count is the number of its accepted matches; keys without a match are not stored. The hashes
-     * are in ascending order, as {@link IntArrayCountFingerprint} requires.
+     * are in ascending order, as {@link IntArrayCountFingerprint} requires. The size of the fingerprint
+     * ({@link ICountFingerprint#size()}) is the number of keys, as for the count fingerprint of the
+     * {@link SubstructureFingerprinter}, instead of the 2<sup>32</sup> possible hashes of an
+     * {@link IntArrayCountFingerprint}.
      *
-     * @param filteredMatches accepted matches per key, in the order of the fingerprint positions
+     * @param filteredMatches accepted matches per key, in the order of the fingerprint positions; empty for an empty
+     *                        molecule
      * @return count fingerprint
      */
     private static ICountFingerprint createCountFingerprint(List<List<int[]>> filteredMatches) {
@@ -913,7 +921,12 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
                 populatedBins++;
             }
         }
-        IntArrayCountFingerprint fingerprint = new IntArrayCountFingerprint();
+        IntArrayCountFingerprint fingerprint = new IntArrayCountFingerprint() {
+            @Override
+            public long size() {
+                return BiosynfoniFingerprinter.FINGERPRINT_SIZE;
+            }
+        };
         fingerprint.hitHashes = new int[populatedBins];
         fingerprint.numOfHits = new int[populatedBins];
         int bin = 0;
@@ -932,7 +945,8 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
      * {@inheritDoc}
      *
      * <p>The map contains the labels of all keys (see {@link BiosynfoniKey#getLabel()}) with their counts, including
-     * the keys without a match (count 0), also for an empty molecule.</p>
+     * the keys without a match (count 0), also for an empty molecule. It iterates over the keys in the order of the
+     * fingerprint positions.</p>
      */
     @Override
     public Map<String, Integer> getRawFingerprint(IAtomContainer container) throws CDKException {
@@ -941,7 +955,8 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
             throw new NullPointerException("container must not be null");
         }
         List<List<int[]>> filteredMatches = container.isEmpty() ? null : this.getFilteredMatches(container);
-        Map<String, Integer> rawFingerprint = new HashMap<>((BiosynfoniFingerprinter.FINGERPRINT_SIZE + 1) * 4 / 3);
+        Map<String, Integer> rawFingerprint = new LinkedHashMap<>(
+                (BiosynfoniFingerprinter.FINGERPRINT_SIZE + 1) * 4 / 3);
 
         int index = 0;
         for (BiosynfoniKey key : BiosynfoniKey.values()) {
@@ -1033,7 +1048,8 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
         //ring keys are matched by ring perception in the refined fingerprint, see BiosynfoniKey.getRingSize()
         Map<Integer, List<int[]>> carbocyclesBySize = this.isOriginalFingerprint
                 ? null : BiosynfoniFingerprinter.getRelevantCarbocyclesBySize(molecule);
-        //atoms of the accepted matches of the previous SMARTS patterns, only used by the inter-substructure overlap filter
+        //atoms of the accepted matches of the previous SMARTS patterns, only used by the inter-substructure overlap
+        // filter
         boolean[] blockedByPreviousPatterns = new boolean[molecule.getAtomCount()];
         List<List<int[]>> filteredMatches = new ArrayList<>(BiosynfoniFingerprinter.FINGERPRINT_SIZE);
         BiosynfoniKey[] keys = BiosynfoniKey.values();
@@ -1062,7 +1078,8 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
      * or with matches identified by previously processed SMARTS patterns.</p>
      *
      * @param uniqueMatches             the unique atom matches of the key, i.e. of its SMARTS pattern or, for the ring
-     *                                  keys in the refined fingerprint, the relevant carbocycles of its size; not altered
+     *                                  keys in the refined fingerprint, the relevant carbocycles of its size; not
+     *                                  altered
      * @param canonicalIndex            the canonical atom index mapping used for intra-pattern overlap filtering;
      *                                  null if the intra-substructure overlap filter is disabled
      * @param blockedByPreviousPatterns flags of the atoms of the accepted matches of the previously processed SMARTS
@@ -1084,9 +1101,9 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
     /**
      * Filters overlapping matches within a single SMARTS pattern.
      *
-     * <p>Matches are first ordered according to their canonical atom indices to eliminate dependence on the input atom order.
-     * For this, the atom indices of each match are translated to canonical atom indices and sorted in ascending
-     * order. The matches are then sorted lexicographically using {@link #CANONICAL_MATCH_ORDER}, e.g.
+     * <p>Matches are first ordered according to their canonical atom indices to eliminate dependence on the input
+     * atom order. For this, the atom indices of each match are translated to canonical atom indices and sorted in
+     * ascending order. The matches are then sorted lexicographically using {@link #CANONICAL_MATCH_ORDER}, e.g.
      * {@code {0,1}} before {@code {1,2}} before {@code {2,3}}.</p>
      *
      * <p>The reference implementation sorts the matches by their length instead. Since all matches of one
