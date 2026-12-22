@@ -49,8 +49,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Implementation of the Biosynfoni molecular fingerprint (<a href="https://doi.org/10.1186/s13321-025-01081-6">
- * Biosynfoni paper (Journal of Chemoinformatics, 2025)</a>), a lightweight,
+ * Implementation of the Biosynfoni molecular fingerprint (Nollen, LM., Meijer, D., Sorokina, M. et al. Biosynfoni: a
+ * biosynthesis-informed and interpretable lightweight molecular fingerprint. J Cheminform 17, 136 (2025),
+ * <a href="https://doi.org/10.1186/s13321-025-01081-6">doi:10.1186/s13321-025-01081-6</a>), a lightweight,
  * biosynthesis-informed, and interpretable fingerprint specifically designed
  * for natural products and natural product-inspired molecules.
  * Look at the <a href="https://github.com/lucinamay/biosynfoni">
@@ -68,75 +69,80 @@ import java.util.Map;
  *   <li><b>Bit fingerprint</b>: a bit is set if at least one match for the
  *       corresponding SMARTS pattern exists.</li>
  *   <li><b>Count fingerprint</b>: stores the number of accepted matches for
- *       each SMARTS pattern. This the default fingerprint representation described in the reference publication. </li>
+ *       each SMARTS pattern. This is the default fingerprint representation described in the reference publication.</li>
  * </ul>
  *
  *
  * <p>
  * Optionally, overlap filtering can be applied, as in the reference
  * implementation:
+ * </p>
  * <ul>
  *   <li><b>Intra-pattern filtering</b>: prevents multiple matches of the same
  *       SMARTS pattern from reusing atoms.</li>
  *   <li><b>Inter-pattern filtering</b>: prevents matches of later SMARTS
  *       patterns from reusing atoms already assigned to earlier patterns.</li>
  * </ul>
- * </p>
  *
  * <p>
- * The given {@link IAtomContainer} is not modified. The SMARTS patterns are matched against a copy, in which
- * explicit hydrogen atoms are suppressed (i.e. converted to implicit hydrogen counts, see
- * {@link AtomContainerManipulator#copyAndSuppressedHydrogens(IAtomContainer)}) and on which ring perception and
- * aromaticity detection are applied ({@link Cycles#markRingAtomsAndBonds(IAtomContainer)} and
- * {@link SmartsPattern#prepare(IAtomContainer)}). Suppressing the explicit
- * hydrogen atoms is necessary because several patterns use the SMARTS primitives D (number of explicit connections,
- * which includes explicit hydrogen atoms) and h (number of implicit hydrogen atoms), which were written for
- * heavy-atom graphs with implicit hydrogen atoms, as the reference implementation receives them from RDKit. With
- * explicit hydrogen atoms, e.g. a methyl group would not be matched and the oxygen atom of a hydroxyl group would be
- * matched as ether. Like this, the fingerprint of a molecule does not depend on whether its hydrogen atoms are
- * explicit or implicit. The implicit hydrogen counts of all atoms except pseudo atoms have to be set, otherwise a
- * {@link CDKException} is thrown.
+ * The given molecule is not modified. The SMARTS patterns are matched against a copy without explicit hydrogen atoms
+ * (converted to implicit hydrogen counts), after ring perception and aromaticity detection. This is necessary because
+ * several patterns use the SMARTS primitives D (number of explicit connections) and h (number of implicit hydrogen
+ * atoms), which were written for heavy-atom graphs as the reference implementation receives them from RDKit; with
+ * explicit hydrogen atoms, e.g. a methyl group would not be matched. Hydrogen isotopes (deuterium, tritium) remain
+ * explicit atoms, as in the reference implementation, so that e.g. a CD3 group is not matched as methyl group and an
+ * OD group is matched as ether oxygen. The implicit hydrogen counts of all atoms except pseudo atoms have to be set,
+ * otherwise a CDKException is thrown.
  * </p>
  *
  * <p><b>Original and refined fingerprint:</b> several SMARTS patterns of the reference implementation (version
- * {@code full_1103}) match more substructures than their name and their explanation in the reference implementation
- * describe, and some patterns leave room for chemical interpretation. Therefore, two pattern sets are available, which
+ * {@code full_1103}) match more or fewer substructures than the definitions of their keys (name and explanation in the
+ * reference implementation) describe, and some patterns leave room for chemical interpretation. Therefore, two pattern sets are available, which
  * are chosen for the whole fingerprinter at once via the constructor parameter {@code isOriginalFingerprint} (see
  * {@link #isOriginalFingerprint()}):
  * </p>
  * <ul>
  *   <li><b>Refined fingerprint</b> (default, {@code isOriginalFingerprint = false}): the refined patterns follow the
- *   key names more closely. They differ from the original ones in 15 SMARTS patterns and in the matching of the 8 ring
- *   keys, which are matched by ring perception (see {@link BiosynfoniKey#getRingSize()}); the other 16 keys are
- *   identical. The fingerprint keeps its 39 positions and their order.</li>
+ *   key definitions more closely. They differ from the original ones in 14 SMARTS patterns and in the matching of the
+ *   8 ring keys, which are matched by ring perception in the refined fingerprint instead of by SMARTS patterns as in
+ *   the original one (see {@link BiosynfoniKey#getRingSize()}); the other 17 keys are identical. The fingerprint keeps its 39 positions and their order.</li>
  *   <li><b>Original fingerprint</b> ({@code isOriginalFingerprint = true}): the original patterns of the reference
  *   implementation, which reproduce its counts apart from the differences listed below.</li>
  * </ul>
- * <p>The refinements, which are described in detail at the respective keys (see {@link BiosynfoniKey}):</p>
+ * <p>Changes of the refined patterns compared with the original ones, described in detail at the respective keys
+ * (see {@link BiosynfoniKey}):</p>
  * <ul>
- *   <li><b>Patterns that match more than their name describes</b>: the open-chain sugar patterns also match sugar
- *   rings ({@link BiosynfoniKey#S_OPENPYR_C6O6}, {@link BiosynfoniKey#S_OPENFUR_C5O5}); the non-standard amino acid
- *   pattern lists the standard side chains instead of a generic one ({@link BiosynfoniKey#NON_STD_AMINOS}); the
- *   phenethylamine pattern matches the pyrrole ring of indoles ({@link BiosynfoniKey#D_PHENYL_C2N}); the hydroxyl
- *   pattern ignores hemiacetal hydroxyl groups and matches the oxygen atoms of nitro groups and N-oxides depending on
- *   their notation ({@link BiosynfoniKey#O_HYDROXYL}); the phosphate and sulfonate patterns count every
- *   phosphorus-oxygen and sulfur-oxygen bond instead of every group ({@link BiosynfoniKey#PHOSPHATE},
- *   {@link BiosynfoniKey#SULFONATE}); the NADH pattern also matches NADPH ({@link BiosynfoniKey#CO_NADH}); the side
- *   chain condition of the phenyl-C3 and phenyl-C2 patterns depends on the smallest ring of an atom
- *   ({@link BiosynfoniKey#D_PHENYL_C3}); the terminal nitrogen pattern also matches nitriles and imines
- *   ({@link BiosynfoniKey#N_NITRATE}); the ether pattern matches peroxides ({@link BiosynfoniKey#O_ETHER}); and the
- *   ring patterns also match the perimeter of fused and bridged ring systems, e.g. a ten-membered ring in naphthalene
- *   ({@link BiosynfoniKey#getRingSize()}).</li>
- *   <li><b>Patterns that match less than their explanation describes</b>: the standard amino acid pattern lacks the
- *   glutamine side chain, although its explanation refers to the 20 standard amino acids
- *   ({@link BiosynfoniKey#ALL_STD_AMINOS}).</li>
- *   <li><b>Interpretations</b>: the rings of the phenyl units from the shikimate pathway have to be aromatic
- *   ({@link BiosynfoniKey#D_PHENYL_C3}), the methyl group of a methylmalonyl unit has to be attached to a branching
- *   point ({@link BiosynfoniKey#D2_METHYLMALONYL}), and standard amino acids that are N-alkylated or esterified count
- *   as standard amino acids ({@link BiosynfoniKey#ALL_STD_AMINOS}).</li>
+ *   <li>NADH ({@link BiosynfoniKey#CO_NADH}): the 2'-oxygen atom of the adenosine ribose must not be bonded to a
+ *   phosphorus atom, so that NADPH is no longer counted as NADH.</li>
+ *   <li>Standard amino acids ({@link BiosynfoniKey#ALL_STD_AMINOS}): the glutamine side chain, which is missing in the
+ *   original list although the explanation refers to the 20 standard amino acids, is added, and N-alkylated and
+ *   esterified residues are matched as well.</li>
+ *   <li>Non-standard amino acids ({@link BiosynfoniKey#NON_STD_AMINOS}): any side chain is accepted instead of only
+ *   the standard side chains; residues matched by the refined standard amino acid pattern are excluded.</li>
+ *   <li>Open-chain hexose and pentose ({@link BiosynfoniKey#S_OPENPYR_C6O6}, {@link BiosynfoniKey#S_OPENFUR_C5O5}):
+ *   the chain bonds must not be ring bonds, so that sugar rings are no longer matched.</li>
+ *   <li>Phenyl-C2-N unit ({@link BiosynfoniKey#D_PHENYL_C2N}): the first chain carbon atom must not belong to a
+ *   five-membered ring fused to the benzene ring, so that the pyrrole ring of indoles is no longer matched; the
+ *   chain bonds may have any bond order.</li>
+ *   <li>Phenyl-C3, -C2, and -C1 units ({@link BiosynfoniKey#D_PHENYL_C3}, {@link BiosynfoniKey#D_PHENYL_C2},
+ *   {@link BiosynfoniKey#D_PHENYL_C1}): the ring has to be aromatic; for phenyl-C3 and -C2, the side chain carbon atoms
+ *   must not be part of any six-membered ring, instead of only not having a six-membered smallest ring.</li>
+ *   <li>Methylmalonyl unit ({@link BiosynfoniKey#D2_METHYLMALONYL}): the methyl group has to be attached to a
+ *   branching carbon atom that is no carbonyl carbon atom.</li>
+ *   <li>Phosphate and sulfonate ({@link BiosynfoniKey#PHOSPHATE}, {@link BiosynfoniKey#SULFONATE}): one match per
+ *   phosphorus or sulfur atom bonded to oxygen instead of one per phosphorus-oxygen or sulfur-oxygen bond.</li>
+ *   <li>Ether oxygen ({@link BiosynfoniKey#O_ETHER}): peroxide oxygen atoms are excluded.</li>
+ *   <li>Hydroxyl group ({@link BiosynfoniKey#O_HYDROXYL}): hemiacetal hydroxyl groups are matched, and the oxygen
+ *   atoms of nitro groups and N-oxides are excluded independently of their notation.</li>
+ *   <li>Carbocycles of 3 to 10 atoms (see {@link BiosynfoniKey#getRingSize()}): rings from ring perception instead of
+ *   cyclic SMARTS paths, so that the perimeters of fused and bridged ring systems, e.g. a ten-membered ring in
+ *   naphthalene, are no longer counted.</li>
  * </ul>
- * <p>Deliberately broad patterns of the reference implementation, e.g. for isoprene, acetyl, and ethyl units, are
- * kept, as is the definition of the sugar rings by their number of oxygen atoms. The same pattern sets are available in
+ * <p>The aromatic phenyl rings, the branching point of the methylmalonyl unit, and the N-alkylated and esterified
+ * standard amino acids are chemical interpretations; the other changes follow the key definitions. Deliberately broad
+ * patterns of the reference implementation, e.g. for isoprene, acetyl, and ethyl units, are kept, as is the definition
+ * of the sugar rings by their number of oxygen atoms and the terminal nitrogen pattern
+ * ({@link BiosynfoniKey#N_NITRATE}). The same pattern sets are available in
  * the Biosynfoni fragmenter of <a href="https://github.com/FelixBaensch/MORTAR">MORTAR</a>, where the refined patterns
  * are called pattern variants.</p>
  *
@@ -160,18 +166,18 @@ import java.util.Map;
  *   <li>
  *       Unlike the reference Python implementation, count fingerprints are returned as an {@link IntArrayCountFingerprint}.
  *       Consequently, features with a count of zero are omitted from the underlying representation
- *       instead of being stored explicitly. This way, the fingerprint can be used with {@link org.openscience.cdk.similarity.Tanimoto}.
+ *       instead of being stored explicitly. This way, the fingerprint can be used with {@link org.openscience.cdk.similarity.Tanimoto}, whose
+ *       count version is the counted Tanimoto similarity of the reference publication.
  *   </li>
  *   <li>
- *       Matching can always differ due to the use of different toolkits and therefore the use of different aromaticity models, for example:
- *       The aromaticity assignment of positively charged sulfur atoms may differ
- *       between toolkits, resulting in different SMARTS matching behaviour. RDKit also converts nitro groups and
+ *       Matching can always differ because the toolkits use different aromaticity models, e.g. five-membered rings
+ *       with a positively charged sulfur atom with three neighbours (S-alkylthiophenium ions) are aromatic in RDKit,
+ *       but not in the CDK, whereas thiopyrylium rings are aromatic in both. RDKit also converts nitro groups and
  *       N-oxides into their charge-separated form when reading a molecule, so that the original hydroxyl pattern
  *       matches their negatively charged oxygen atom there, but in the CDK only if the molecule is given in this
  *       form (see {@link BiosynfoniKey#O_HYDROXYL}).
  *   </li>
  * </ul>
- * </p>
  *
  * @author Marlon Raffelt (MaRa1778)
  * @author Manuel Schauer (ManuelSchauer)
@@ -180,7 +186,8 @@ import java.util.Map;
 public class BiosynfoniFingerprinter extends AbstractFingerprinter {
 
     /**
-     * Biosynfoni substructure keys in the order of the fingerprint positions.
+     * Biosynfoni substructure keys in the order of the fingerprint positions, i.e. the fingerprint position of a key
+     * is its {@link #ordinal()}.
      * <p>
      * The keys and their order correspond to the substructure set {@code full_1103}, the default version of the
      * <a href="https://github.com/lucinamay/biosynfoni">original Python implementation</a> (biosynfoni 1.0.0). The
@@ -189,7 +196,7 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
      * </p>
      * <p>
      * Each key holds its original SMARTS pattern of the reference implementation ({@link #getOriginalSmarts()}) and
-     * its refined SMARTS pattern ({@link #getRefinedSmarts()}), which is identical to the original one for 16 keys.
+     * its refined SMARTS pattern ({@link #getRefinedSmarts()}), which is identical to the original one for 17 keys.
      * The ring keys are matched by ring perception instead of their SMARTS pattern in the refined fingerprint, see
      * {@link #getRingSize()}. The documentation of each key describes its refinement. Which patterns are used is
      * set for the whole fingerprinter, see {@link BiosynfoniFingerprinter#isOriginalFingerprint()}.
@@ -508,11 +515,14 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
          * (SMARTS degree = 1). This pattern is not restricted to nitrate groups despite
          * the constant name.</p>
          * <p>
-         * Refined pattern: the nitrogen atom must be bonded by a single bond, as stated in the explanation of the
-         * reference implementation ("N with one single bond"), so that nitriles and imines are not matched.
+         * The pattern also matches nitriles and imines, although the explanation of the reference implementation
+         * states "N with one single bond". It is kept in the refined fingerprint, because a restriction to single
+         * bonds would make the count depend on the notation of tautomeric groups, e.g. two terminal nitrogen atoms
+         * with a single bond in the guanidine group of arginine written as {@code NC(N)=NCCC[C@H](N)C(=O)O}, but
+         * only one in {@code NC(=N)NCCC[C@H](N)C(=O)O}.
          * </p>
          */
-        N_NITRATE("n_nitrate_1", "[N;D1]", "[N;D1;!$(*=*);!$(*#*)]"),
+        N_NITRATE("n_nitrate_1", "[N;D1]"),
         /**
          * Epoxide group.
          * <p> SMARTS matches an oxygen atom that is part of a three-membered ring.
@@ -852,20 +862,20 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
         if (container == null) {
             throw new NullPointerException("container must not be null");
         }
-        BitSet biosynfoiBitSet = new BitSet(BiosynfoniFingerprinter.FINGERPRINT_SIZE);
+        BitSet biosynfoniBitSet = new BitSet(BiosynfoniFingerprinter.FINGERPRINT_SIZE);
 
         if (container.isEmpty()) {
-            return new BitSetFingerprint(biosynfoiBitSet);
+            return new BitSetFingerprint(biosynfoniBitSet);
         }
 
         List<List<int[]>> filteredMatches = this.getFilteredMatches(container);
         for (int i = 0; i < filteredMatches.size(); i++) {
             if (!filteredMatches.get(i).isEmpty()) {
-                biosynfoiBitSet.set(i);
+                biosynfoniBitSet.set(i);
             }
 
         }
-        return new BitSetFingerprint(biosynfoiBitSet);
+        return new BitSetFingerprint(biosynfoniBitSet);
     }
 
     /**
@@ -880,12 +890,42 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
         List<List<int[]>> filteredMatches = new ArrayList<>(BiosynfoniFingerprinter.FINGERPRINT_SIZE);
 
         if (container.isEmpty()) {
-            return new BiosynfoniCountFingerprint(filteredMatches);
+            return BiosynfoniFingerprinter.createCountFingerprint(filteredMatches);
         }
 
         filteredMatches = this.getFilteredMatches(container);
 
-        return new BiosynfoniCountFingerprint(filteredMatches);
+        return BiosynfoniFingerprinter.createCountFingerprint(filteredMatches);
+    }
+
+    /**
+     * Creates the count fingerprint from the accepted matches of every key: the hash of a key is its fingerprint
+     * position and its count is the number of its accepted matches; keys without a match are not stored. The hashes
+     * are in ascending order, as {@link IntArrayCountFingerprint} requires.
+     *
+     * @param filteredMatches accepted matches per key, in the order of the fingerprint positions
+     * @return count fingerprint
+     */
+    private static ICountFingerprint createCountFingerprint(List<List<int[]>> filteredMatches) {
+        int populatedBins = 0;
+        for (List<int[]> matches : filteredMatches) {
+            if (!matches.isEmpty()) {
+                populatedBins++;
+            }
+        }
+        IntArrayCountFingerprint fingerprint = new IntArrayCountFingerprint();
+        fingerprint.hitHashes = new int[populatedBins];
+        fingerprint.numOfHits = new int[populatedBins];
+        int bin = 0;
+        for (int position = 0; position < filteredMatches.size(); position++) {
+            int count = filteredMatches.get(position).size();
+            if (count > 0) {
+                fingerprint.hitHashes[bin] = position;
+                fingerprint.numOfHits[bin] = count;
+                bin++;
+            }
+        }
+        return fingerprint;
     }
 
     /**
@@ -1251,70 +1291,5 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
             }
         }
         return canonicalIndex;
-    }
-}
-
-/**
- * Immutable implementation of {@link IntArrayCountFingerprint} storing the occurrence
- * count of each Biosynfoni substructure.
- * <p>
- * This class provides a count-based fingerprint representation compatible with
- * Tanimoto similarity calculations.
- * <p>
- * The fingerprint is created from the filtered SMARTS matches generated during
- * fingerprint calculation. Each fingerprint position corresponds to one Biosynfoni
- * substructure key, and the stored value represents the number of matches for that key.
- * <p>
- * This implementation provides read-only access to the fingerprint counts.
- * The methods that would modify the fingerprint ({@link #merge(ICountFingerprint)} and
- * {@link #setBehaveAsBitFingerprint(boolean)}) throw an {@link UnsupportedOperationException}.
- */
-final class BiosynfoniCountFingerprint extends IntArrayCountFingerprint {
-    public BiosynfoniCountFingerprint(List<List<int[]>> filteredMatches) {
-        int[] counts = new int[filteredMatches.size()];
-
-        for (int i = 0; i < filteredMatches.size(); i++) {
-            counts[i] = filteredMatches.get(i).size();
-        }
-
-        List<Integer> hashes = new ArrayList<>(counts.length);
-        List<Integer> values = new ArrayList<>(counts.length);
-
-        for (int i = 0; i < counts.length; i++) {
-            if (counts[i] > 0) {
-                hashes.add(i);
-                values.add(counts[i]);
-            }
-        }
-
-        this.hitHashes = new int[hashes.size()];
-        this.numOfHits = new int[values.size()];
-
-        for (int i = 0; i < hashes.size(); i++) {
-            this.hitHashes[i] = hashes.get(i);
-            this.numOfHits[i] = values.get(i);
-        }
-    }
-
-    /**
-     * Not supported, since the fingerprint is read-only.
-     *
-     * @param fp the fingerprint that would be merged into this one
-     * @throws UnsupportedOperationException always
-     */
-    @Override
-    public void merge(ICountFingerprint fp) {
-        throw new UnsupportedOperationException("The Biosynfoni count fingerprint is read-only");
-    }
-
-    /**
-     * Not supported, since the fingerprint is read-only.
-     *
-     * @param behaveAsBitFingerprint whether the fingerprint would behave as a bit fingerprint
-     * @throws UnsupportedOperationException always
-     */
-    @Override
-    public void setBehaveAsBitFingerprint(boolean behaveAsBitFingerprint) {
-        throw new UnsupportedOperationException("The Biosynfoni count fingerprint is read-only");
     }
 }

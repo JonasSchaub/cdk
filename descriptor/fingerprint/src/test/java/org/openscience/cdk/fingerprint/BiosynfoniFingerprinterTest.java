@@ -60,8 +60,12 @@ import java.util.Map;
 class BiosynfoniFingerprinterTest {
     //Following tests are modified copies of the test included in the python implementation
     /**
-     * Smiles are from the test used by the <a href="https://github.com/lucinamay/biosynfoni/blob/main/tests/main_test.py">
-     * original python implementation</a>
+     * Test molecules of the <a href="https://github.com/lucinamay/biosynfoni/blob/main/tests/main_test.py">tests of the
+     * original Python implementation</a>: acetoacetaldehyde (small open-chain molecule), cyclohexane (non-aromatic
+     * carbocycle), ginkgetin (biflavonoid with aromatic phenyl units and methoxy groups), sirolimus (rapamycin; macrolide
+     * with a pipecolic acid residue, many methyl groups, and stereocentres), and a sialyllactosylceramide
+     * (glycosphingolipid with sugar rings, a sialic acid, and an unspecified acyl group as pseudo atom *). Together, they
+     * cover small and large molecules, aromatic and non-aromatic rings, stereochemistry, and pseudo atoms.
      */
     private static final String[] TEST_SMILES = {"CC(=O)CC=O",
             "C1CCCCC1",
@@ -870,8 +874,8 @@ class BiosynfoniFingerprinterTest {
                 refinedKeys++;
             }
         }
-        //15 refined SMARTS patterns, plus the 8 ring keys that are matched by ring perception
-        Assertions.assertEquals(15, refinedKeys);
+        //14 refined SMARTS patterns, plus the 8 ring keys that are matched by ring perception
+        Assertions.assertEquals(14, refinedKeys);
         Assertions.assertEquals(8, Arrays.stream(BiosynfoniFingerprinter.BiosynfoniKey.values())
                 .filter(key -> key.getRingSize() > 0).count());
     }
@@ -933,10 +937,13 @@ class BiosynfoniFingerprinterTest {
                 //one count per phosphorus (key 21) and sulfur atom (key 22) bonded to oxygen
                 {"COP(=O)(O)O", 21, 4, 1},
                 {"COS(=O)(=O)O", 22, 4, 1},
-                //nitriles and imines have no terminal nitrogen atom (key 27), amines have
-                {"CC#N", 27, 1, 0},
-                {"CC=N", 27, 1, 0},
+                //the terminal nitrogen pattern (key 27) is not refined: nitriles and imines are matched as well, so that
+                // the count does not depend on the tautomeric form of the guanidine group of arginine
+                {"CC#N", 27, 1, 1},
+                {"CC=N", 27, 1, 1},
                 {"CCN", 27, 1, 1},
+                {"NC(N)=NCCC[C@H](N)C(=O)O", 27, 3, 3},
+                {"NC(=N)NCCC[C@H](N)C(=O)O", 27, 3, 3},
                 //peroxide oxygen atoms are no ethers (key 29)
                 {"COOC", 29, 2, 0},
                 //hemiacetal hydroxyl groups are hydroxyl groups (key 30), the oxygen atoms of nitro groups are not
@@ -1020,17 +1027,32 @@ class BiosynfoniFingerprinterTest {
     }
 
     /**
-     * Verifies that the count fingerprint is read-only: the methods that would modify it throw an
-     * {@link UnsupportedOperationException}, and the Tanimoto similarity can still be calculated.
+     * Verifies the representation of the count fingerprint: the hashes are the key positions in ascending order with
+     * their counts, the Tanimoto similarity can be calculated, and merging two fingerprints adds their counts per key,
+     * as for every {@link IntArrayCountFingerprint}.
      */
     @Test
-    void testCountFingerprintReadOnly() throws CDKException {
+    void testCountFingerprintRepresentation() throws CDKException {
         ICountFingerprint fingerprint = this.biosynfoniFingerprinter.getCountFingerprint(
                 this.smilesParser.parseSmiles("CCO"));
         ICountFingerprint other = this.biosynfoniFingerprinter.getCountFingerprint(
                 this.smilesParser.parseSmiles("CCCO"));
-        Assertions.assertThrows(UnsupportedOperationException.class, () -> fingerprint.merge(other));
-        Assertions.assertThrows(UnsupportedOperationException.class, () -> fingerprint.setBehaveAsBitFingerprint(true));
+        Assertions.assertTrue(fingerprint.numOfPopulatedbins() > 1);
+        for (int i = 0; i < fingerprint.numOfPopulatedbins(); i++) {
+            Assertions.assertTrue(fingerprint.getHash(i) >= 0 && fingerprint.getHash(i) < this.biosynfoniFingerprinter.getSize());
+            if (i > 0) {
+                Assertions.assertTrue(fingerprint.getHash(i - 1) < fingerprint.getHash(i));
+            }
+            Assertions.assertEquals(fingerprint.getCount(i), fingerprint.getCountForHash(fingerprint.getHash(i)));
+        }
         Assertions.assertEquals(1.0, Tanimoto.calculate(fingerprint, fingerprint), 1e-9);
+        int[] expectedSums = new int[this.biosynfoniFingerprinter.getSize()];
+        for (int key = 0; key < expectedSums.length; key++) {
+            expectedSums[key] = fingerprint.getCountForHash(key) + other.getCountForHash(key);
+        }
+        fingerprint.merge(other);
+        for (int key = 0; key < expectedSums.length; key++) {
+            Assertions.assertEquals(expectedSums[key], fingerprint.getCountForHash(key), "key " + key);
+        }
     }
 }
