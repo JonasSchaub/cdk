@@ -1062,7 +1062,8 @@ class BiosynfoniFingerprinterTest {
     }
 
     /**
-     * Verifies that the raw fingerprint contains all key labels, also for an empty molecule, where every count is 0.
+     * Verifies that the raw fingerprint and the count fingerprint contain all keys, also for an empty molecule, where
+     * every count is 0.
      */
     @Test
     void testRawFingerprintAllKeys() throws CDKException {
@@ -1073,14 +1074,20 @@ class BiosynfoniFingerprinterTest {
         Assertions.assertEquals(39, empty.size());
         Assertions.assertEquals(ethanol.keySet(), empty.keySet());
         Assertions.assertTrue(empty.values().stream().allMatch(count -> count == 0));
-        Assertions.assertEquals(0, this.biosynfoniFingerprinter.getCountFingerprint(
-                SilentChemObjectBuilder.getInstance().newAtomContainer()).numOfPopulatedbins());
+        ICountFingerprint emptyCount = this.biosynfoniFingerprinter.getCountFingerprint(
+                SilentChemObjectBuilder.getInstance().newAtomContainer());
+        Assertions.assertEquals(39, emptyCount.numOfPopulatedbins());
+        for (int i = 0; i < emptyCount.numOfPopulatedbins(); i++) {
+            Assertions.assertEquals(i, emptyCount.getHash(i));
+            Assertions.assertEquals(0, emptyCount.getCount(i));
+        }
     }
 
     /**
-     * Verifies the representation of the count fingerprint: the hashes are the key positions in ascending order with
-     * their counts, the size is the number of keys, the Tanimoto similarity can be calculated, and merging two
-     * fingerprints adds their counts per key, as for every {@link IntArrayCountFingerprint}.
+     * Verifies the representation of the count fingerprint: all 39 keys are stored with their counts, also those
+     * without a match (count 0), the hash of a key is its position, the size is the number of keys, the Tanimoto
+     * similarity can be calculated, and merging two fingerprints adds their counts per key, as for every
+     * {@link IntArrayCountFingerprint}.
      */
     @Test
     void testCountFingerprintRepresentation() throws CDKException {
@@ -1090,15 +1097,14 @@ class BiosynfoniFingerprinterTest {
                 this.smilesParser.parseSmiles("CCCO"));
         Assertions.assertEquals(this.biosynfoniFingerprinter.getSize(), fingerprint.size());
         Assertions.assertTrue(fingerprint instanceof IntArrayCountFingerprint);
-        Assertions.assertTrue(fingerprint.numOfPopulatedbins() > 1);
+        Assertions.assertEquals(this.biosynfoniFingerprinter.getSize(), fingerprint.numOfPopulatedbins());
         for (int i = 0; i < fingerprint.numOfPopulatedbins(); i++) {
-            Assertions.assertTrue(fingerprint.getHash(i) >= 0
-                    && fingerprint.getHash(i) < this.biosynfoniFingerprinter.getSize());
-            if (i > 0) {
-                Assertions.assertTrue(fingerprint.getHash(i - 1) < fingerprint.getHash(i));
-            }
-            Assertions.assertEquals(fingerprint.getCount(i), fingerprint.getCountForHash(fingerprint.getHash(i)));
+            Assertions.assertEquals(i, fingerprint.getHash(i));
+            Assertions.assertEquals(fingerprint.getCount(i), fingerprint.getCountForHash(i));
         }
+        //ethanol: CoA (key 0) is stored with count 0, ethyl (key 19) with count 1
+        Assertions.assertEquals(0, fingerprint.getCount(0));
+        Assertions.assertEquals(1, fingerprint.getCount(19));
         Assertions.assertEquals(1.0, Tanimoto.calculate(fingerprint, fingerprint), 1e-9);
         int[] expectedSums = new int[this.biosynfoniFingerprinter.getSize()];
         for (int key = 0; key < expectedSums.length; key++) {
@@ -1109,5 +1115,6 @@ class BiosynfoniFingerprinterTest {
             Assertions.assertEquals(expectedSums[key], fingerprint.getCountForHash(key), "key " + key);
         }
         Assertions.assertEquals(this.biosynfoniFingerprinter.getSize(), fingerprint.size());
+        Assertions.assertEquals(this.biosynfoniFingerprinter.getSize(), fingerprint.numOfPopulatedbins());
     }
 }

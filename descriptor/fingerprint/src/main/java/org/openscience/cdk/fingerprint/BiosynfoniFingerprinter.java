@@ -72,8 +72,9 @@ import java.util.Map;
  *   <li><b>Bit fingerprint</b>: a bit is set if at least one match for the
  *       corresponding SMARTS pattern exists.</li>
  *   <li><b>Count fingerprint</b>: stores the number of accepted matches for
- *       each SMARTS pattern. This is the default fingerprint representation described in the reference
- *       publication.</li>
+ *       each key. This is the default fingerprint representation described in the reference
+ *       publication. As in the reference implementation, all 39 keys are stored in the order of the fingerprint
+ *       positions, also those without a match (count 0).</li>
  * </ul>
  *
  *
@@ -175,11 +176,15 @@ import java.util.Map;
  *       the difference only concerns very large molecules.
  *   </li>
  *   <li>
- *       Unlike the reference Python implementation, count fingerprints are returned as an
- *       {@link IntArrayCountFingerprint}, whose {@link ICountFingerprint#size()} is the number of keys (39).
- *       Consequently, features with a count of zero are omitted from the underlying representation instead of being
- *       stored explicitly. This way, the fingerprint can be used with {@link org.openscience.cdk.similarity.Tanimoto},
- *       whose count version is the counted Tanimoto similarity of the reference publication.
+ *       Unlike the list of the reference Python implementation, count fingerprints are returned as an
+ *       {@link IntArrayCountFingerprint}. It contains all 39 keys, also those with a count of zero: the hash of a key
+ *       is its fingerprint position, and {@link ICountFingerprint#size()} and
+ *       {@link ICountFingerprint#numOfPopulatedbins()} are 39, as for the count fingerprint of the
+ *       {@link SubstructureFingerprinter}. Consequently, {@link ICountFingerprint#hasHash(int)} is true for every key;
+ *       whether a key is matched is given by a count greater than zero ({@link ICountFingerprint#getCountForHash(int)})
+ *       or by the bit fingerprint. This way, the fingerprint can be used with
+ *       {@link org.openscience.cdk.similarity.Tanimoto}, whose count version is the counted Tanimoto similarity of the
+ *       reference publication; keys with a count of zero do not contribute to it.
  *   </li>
  *   <li>
  *       Matching can always differ because the toolkits use different aromaticity models, e.g. five-membered rings
@@ -904,8 +909,11 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
 
     /**
      * Creates the count fingerprint from the accepted matches of every key: the hash of a key is its fingerprint
-     * position and its count is the number of its accepted matches; keys without a match are not stored. The hashes
-     * are in ascending order, as {@link IntArrayCountFingerprint} requires. The size of the fingerprint
+     * position and its count is the number of its accepted matches. All keys are stored, also those without a match
+     * (count 0), as in the list of the reference implementation and in the count fingerprint of the
+     * {@link SubstructureFingerprinter}. The hashes are in ascending order, as
+     * {@link IntArrayCountFingerprint#getCountForHash(int)} (binary search) and the count Tanimoto similarity (merge
+     * of the hashes of two fingerprints) require. The size of the fingerprint
      * ({@link ICountFingerprint#size()}) is the number of keys, as for the count fingerprint of the
      * {@link SubstructureFingerprinter}, instead of the 2<sup>32</sup> possible hashes of an
      * {@link IntArrayCountFingerprint}.
@@ -915,28 +923,18 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
      * @return count fingerprint
      */
     private static ICountFingerprint createCountFingerprint(List<List<int[]>> filteredMatches) {
-        int populatedBins = 0;
-        for (List<int[]> matches : filteredMatches) {
-            if (!matches.isEmpty()) {
-                populatedBins++;
-            }
-        }
         IntArrayCountFingerprint fingerprint = new IntArrayCountFingerprint() {
             @Override
             public long size() {
                 return BiosynfoniFingerprinter.FINGERPRINT_SIZE;
             }
         };
-        fingerprint.hitHashes = new int[populatedBins];
-        fingerprint.numOfHits = new int[populatedBins];
-        int bin = 0;
-        for (int position = 0; position < filteredMatches.size(); position++) {
-            int count = filteredMatches.get(position).size();
-            if (count > 0) {
-                fingerprint.hitHashes[bin] = position;
-                fingerprint.numOfHits[bin] = count;
-                bin++;
-            }
+        fingerprint.hitHashes = new int[BiosynfoniFingerprinter.FINGERPRINT_SIZE];
+        fingerprint.numOfHits = new int[BiosynfoniFingerprinter.FINGERPRINT_SIZE];
+        for (int position = 0; position < BiosynfoniFingerprinter.FINGERPRINT_SIZE; position++) {
+            fingerprint.hitHashes[position] = position;
+            fingerprint.numOfHits[position] = position < filteredMatches.size()
+                    ? filteredMatches.get(position).size() : 0;
         }
         return fingerprint;
     }
