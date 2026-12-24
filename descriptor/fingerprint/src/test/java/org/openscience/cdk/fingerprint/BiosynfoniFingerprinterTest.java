@@ -459,7 +459,7 @@ class BiosynfoniFingerprinterTest {
         //the pyrrole ring of the indole is not a phenethylamine unit in the refined fingerprint, but in the original one
         Assertions.assertEquals(0, cfp.getCountForHash(10));
         Assertions.assertEquals(1, new BiosynfoniFingerprinter(false, false, true).getCountFingerprint(mol1).getCountForHash(10));
-        Assertions.assertNotEquals(1, cfp.getCountForHash(11));
+        Assertions.assertEquals(0, cfp.getCountForHash(11));
         Assertions.assertEquals(1, cfp.getCountForHash(12));
 
         Assertions.assertEquals(cfp2.getCountForHash(9), cfp.getCountForHash(9));
@@ -718,10 +718,8 @@ class BiosynfoniFingerprinterTest {
      *
      * <p>Without filters, the counts differ from the original ones (see {@link #testReferenceCounts()}) as follows:
      * L-Tryptophan: no phenethylamine unit (key 10), since the pyrrole ring of the indole is not matched; Rapamycin:
-     * the pipecolic acid residue, whose ring is matched as lysine side chain by both amino acid patterns, counts as
-     * standard amino acid (key 3) instead of non-standard one (key 4), since its nitrogen atom is acylated and its
-     * carboxy group esterified, the cyclohexane ring is no phenyl unit (keys 13 to 15), and the hemiketal hydroxyl
-     * group is counted (key 30);
+     * the cyclohexane ring is no phenyl unit (keys 13 to 15), and the hemiketal hydroxyl group is counted (key 30), while
+     * the pipecolic acid residue is a non-standard amino acid (key 4) in both;
      * CNP0151033: the glucopyranose ring is no open-chain hexose or pentose (keys 5 and 6); Coenzyme A: three
      * phosphorus atoms instead of twelve phosphorus-oxygen bonds (key 21). The counts were cross-checked against the
      * pattern variants of the Biosynfoni fragmenter of MORTAR, which give the same counts.</p>
@@ -735,12 +733,12 @@ class BiosynfoniFingerprinterTest {
                 "CC(C)(COP(=O)(O)OP(=O)(O)OCC1C(C(C(O1)N2C=NC3=C(N=CN=C32)N)O)OP(=O)(O)O)C(C(=O)NCCC(=O)NCCS)O"};
         int[][] expectedUnfiltered = {
                 {0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 7, 2, 0, 11, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0},
-                {0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 17, 27, 14, 47, 10, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 0, 0, 0, 1, 0, 0, 0, 0},
+                {0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 17, 27, 14, 47, 10, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 0, 0, 0, 1, 0, 0, 0, 0},
                 {0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 18, 29, 3, 29, 3, 0, 0, 0, 0, 0, 0, 0, 0, 1, 6, 0, 0, 1, 1, 0, 0, 0, 0},
                 {1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 3, 13, 5, 14, 2, 3, 0, 0, 0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0}};
         int[][] expectedInterFiltered = {
                 {0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-                {0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 17, 2, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0},
+                {0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 17, 2, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0},
                 {0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 15, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 4, 0, 0, 0, 0, 0, 0, 0, 0},
                 {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
         this.assertCounts(smilesArray, expectedUnfiltered, expectedInterFiltered, new BiosynfoniFingerprinter(false, false),
@@ -957,6 +955,37 @@ class BiosynfoniFingerprinterTest {
                 {"N[C@@H](CCC(N)=O)C(=O)O", 4, 0, 0},
                 {"CC(=O)N[C@@H](CCC(N)=O)C(=O)NC", 3, 0, 1},
                 {"CC(=O)N[C@@H](CCC(N)=O)C(=O)NC", 4, 0, 0},
+                //arginine is a standard amino acid (key 3) independently of the position of the double bond and of the
+                // charge in its guanidine group
+                {"NC(=N)NCCC[C@H](N)C(=O)O", 3, 1, 1},
+                {"NC(N)=NCCC[C@H](N)C(=O)O", 3, 0, 1},
+                {"NC(N)=NCCC[C@H](N)C(=O)O", 4, 0, 0},
+                {"NC(N)=[NH+]CCC[C@H](N)C(=O)O", 3, 0, 1},
+                {"NC(=[NH2+])NCCC[C@H](N)C(=O)O", 3, 1, 1},
+                {"CC(=O)N[C@@H](CCCN=C(N)N)C(=O)NC", 3, 0, 1},
+                //N-alkylated amino acids are standard amino acids (key 3) with a neutral and with a protonated nitrogen
+                // atom: N-methylalanine, N,N-dimethylalanine, N-methylproline, sarcosine, N,N-dimethylglycine
+                {"CN[C@@H](C)C(=O)O", 3, 1, 1},
+                {"C[NH2+][C@@H](C)C(=O)[O-]", 3, 0, 1},
+                {"C[NH2+][C@@H](C)C(=O)[O-]", 4, 1, 0},
+                {"C[NH+](C)[C@@H](C)C(=O)[O-]", 3, 0, 1},
+                {"C[NH+](C)[C@@H](C)C(=O)[O-]", 4, 1, 0},
+                {"C[NH+]1CCC[C@H]1C(=O)[O-]", 3, 0, 1},
+                {"C[NH+]1CCC[C@H]1C(=O)[O-]", 4, 0, 0},
+                {"C[NH2+]CC(=O)[O-]", 3, 0, 1},
+                {"C[NH+](C)CC(=O)[O-]", 3, 0, 1},
+                //lysine is a standard amino acid (key 3), but not with a substituent on its side-chain nitrogen atom
+                // (N6-acetyllysine, N6,N6,N6-trimethyllysine) and not pipecolic acid, whose ring is matched as a lysine
+                // side chain by the original pattern; they are non-standard amino acids (key 4)
+                {"NCCCC[C@H](N)C(=O)O", 3, 1, 1},
+                {"[NH3+]CCCC[C@H]([NH3+])C(=O)[O-]", 3, 1, 1},
+                {"CC(=O)NCCCC[C@H](N)C(=O)O", 3, 1, 0},
+                {"CC(=O)NCCCC[C@H](N)C(=O)O", 4, 0, 1},
+                {"C[N+](C)(C)CCCC[C@H](N)C(=O)O", 3, 1, 0},
+                {"C[N+](C)(C)CCCC[C@H](N)C(=O)O", 4, 0, 1},
+                {"OC(=O)[C@@H]1CCCCN1", 3, 1, 0},
+                {"OC(=O)[C@@H]1CCCCN1", 4, 0, 1},
+                {"[O-]C(=O)[C@@H]1CCCC[NH2+]1", 4, 1, 1},
                 //glucopyranose is no open-chain hexose (key 5) or pentose (key 6), its anomeric hydroxyl group is counted
                 // (key 30); open-chain glucose is matched by both
                 {"OC[C@H]1OC(O)[C@H](O)[C@@H](O)[C@@H]1O", 5, 1, 0},
@@ -1041,7 +1070,8 @@ class BiosynfoniFingerprinterTest {
 
     /**
      * Verifies that a molecule with an unset implicit hydrogen count causes a {@link CDKException} with and without
-     * overlap filters, while an unset implicit hydrogen count of a pseudo atom is accepted.
+     * overlap filters, also if the atom is bonded to an explicit hydrogen atom that is suppressed for the matching,
+     * while an unset implicit hydrogen count of a pseudo atom or of a suppressed hydrogen atom is accepted.
      */
     @Test
     void testUnsetImplicitHydrogenCount() throws CDKException {
@@ -1053,10 +1083,59 @@ class BiosynfoniFingerprinterTest {
                 Assertions.assertThrows(CDKException.class, () -> bfp.getCountFingerprint(mol));
                 Assertions.assertThrows(CDKException.class, () -> bfp.getBitFingerprint(mol));
                 Assertions.assertThrows(CDKException.class, () -> bfp.getRawFingerprint(mol));
+                IAtomContainer explicitHydrogen = this.smilesParser.parseSmiles("[H]CC");
+                explicitHydrogen.getAtom(1).setImplicitHydrogenCount(null);
+                Assertions.assertThrows(CDKException.class, () -> bfp.getCountFingerprint(explicitHydrogen));
+                IAtomContainer unsetHydrogen = this.smilesParser.parseSmiles("[H]CC");
+                unsetHydrogen.getAtom(0).setImplicitHydrogenCount(null);
+                Assertions.assertEquals(bfp.getRawFingerprint(this.smilesParser.parseSmiles("CC")),
+                        bfp.getRawFingerprint(unsetHydrogen));
                 IAtomContainer pseudo = this.smilesParser.parseSmiles("*CCO");
                 pseudo.getAtom(0).setImplicitHydrogenCount(null);
                 Assertions.assertEquals(bfp.getRawFingerprint(this.smilesParser.parseSmiles("*CCO")),
                         bfp.getRawFingerprint(pseudo));
+            }
+        }
+    }
+
+    /**
+     * Verifies that carbocycles bridged by a heteroatom are only counted by the original ring patterns, see
+     * {@link BiosynfoniFingerprinter.BiosynfoniKey#getRingSize()}.
+     */
+    @Test
+    void testHeteroatomBridgedCarbocycles() throws CDKException {
+        BiosynfoniFingerprinter original = new BiosynfoniFingerprinter(false, false, true);
+        int c6 = BiosynfoniFingerprinter.BiosynfoniKey.R_C6.ordinal();
+        int c7 = BiosynfoniFingerprinter.BiosynfoniKey.R_C7.ordinal();
+        IAtomContainer cineole = this.smilesParser.parseSmiles("CC(C)C12CCC(C)(CC1)O2");
+        IAtomContainer tropane = this.smilesParser.parseSmiles("CN1C2CCCC1CC2");
+        Assertions.assertEquals(0, this.biosynfoniFingerprinter.getCountFingerprint(cineole).getCountForHash(c6));
+        Assertions.assertEquals(1, original.getCountFingerprint(cineole).getCountForHash(c6));
+        Assertions.assertEquals(0, this.biosynfoniFingerprinter.getCountFingerprint(tropane).getCountForHash(c7));
+        Assertions.assertEquals(1, original.getCountFingerprint(tropane).getCountForHash(c7));
+    }
+
+    /**
+     * Verifies that large macrocycles of 1,4-linked six-membered rings can be processed by the refined fingerprint. The
+     * number of their relevant cycles doubles with every six-membered ring, but only the small ones are needed for the
+     * ring keys.
+     */
+    @Test
+    void testLargeMacrocycles() throws CDKException {
+        int units = 26;
+        //cyclomaltohexaicosaose (CA26), a cyclic glucan of 26 glucose units, and a cycloparaphenylene of 26 rings
+        String cycloamylose = "O%99C1C(CO)OC(C(O)C1O)" + String.join("", Collections.nCopies(units - 2, "OC1C(CO)OC(C(O)C1O)"))
+                + "OC1C(CO)OC%99C(O)C1O";
+        String cycloparaphenylene = "c-%991ccc(cc1)" + String.join("", Collections.nCopies(units - 2, "-c1ccc(cc1)"))
+                + "-c1ccc-%99cc1";
+        ICountFingerprint sugarRing = this.biosynfoniFingerprinter.getCountFingerprint(this.smilesParser.parseSmiles(cycloamylose));
+        Assertions.assertEquals(units, sugarRing.getCountForHash(BiosynfoniFingerprinter.BiosynfoniKey.S_PYRANOSE_C5O4.ordinal()));
+        Assertions.assertEquals(3 * units, sugarRing.getCountForHash(BiosynfoniFingerprinter.BiosynfoniKey.O_HYDROXYL.ordinal()));
+        ICountFingerprint phenylRing = this.biosynfoniFingerprinter.getCountFingerprint(this.smilesParser.parseSmiles(cycloparaphenylene));
+        for (BiosynfoniFingerprinter.BiosynfoniKey key : BiosynfoniFingerprinter.BiosynfoniKey.values()) {
+            if (key.getRingSize() > 0) {
+                Assertions.assertEquals(key == BiosynfoniFingerprinter.BiosynfoniKey.R_C6 ? units : 0,
+                        phenylRing.getCountForHash(key.ordinal()), key.name());
             }
         }
     }

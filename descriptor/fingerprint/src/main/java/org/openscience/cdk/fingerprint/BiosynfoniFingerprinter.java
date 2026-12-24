@@ -48,6 +48,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Implementation of the Biosynfoni molecular fingerprint (Nollen, LM., Meijer, D., Sorokina, M. et al. Biosynfoni: a
@@ -121,8 +122,9 @@ import java.util.Map;
  *   <li>NADH ({@link BiosynfoniKey#CO_NADH}): the 2'-oxygen atom of the adenosine ribose must not be bonded to a
  *   phosphorus atom, so that NADPH is no longer counted as NADH.</li>
  *   <li>Standard amino acids ({@link BiosynfoniKey#ALL_STD_AMINOS}): the glutamine side chain, which is missing in the
- *   original list although the explanation refers to the 20 standard amino acids, is added, and N-alkylated and
- *   esterified residues are matched as well.</li>
+ *   original list although the explanation refers to the 20 standard amino acids, is added, N-alkylated and
+ *   esterified residues are matched as well, the counts of arginine and of N-alkylated amino acids do not depend on the
+ *   tautomeric or charged form, and lysine must not carry a substituent on its side-chain nitrogen atom.</li>
  *   <li>Non-standard amino acids ({@link BiosynfoniKey#NON_STD_AMINOS}): any side chain is accepted instead of only
  *   the standard side chains; residues matched by the refined standard amino acid pattern are excluded.</li>
  *   <li>Open-chain hexose and pentose ({@link BiosynfoniKey#S_OPENPYR_C6O6}, {@link BiosynfoniKey#S_OPENFUR_C5O5}):
@@ -269,10 +271,19 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
          * ("all standard amino acids, according to definition on daylight.com's A.A. Template for 20 standard
          * a.a.s").
          * </p>
+         * <p>
+         * The refined pattern also matches arginine independently of the position of the double bond and of the positive
+         * charge in the guanidine group, e.g. {@code NC(=N)NCCCC(N)C(=O)O} and {@code NC(N)=NCCCC(N)C(=O)O}, whereas
+         * the original pattern requires the double bond to a terminal nitrogen atom. N-alkylated amino acids are matched
+         * with a neutral and with a protonated amino nitrogen atom, e.g. N-methylalanine and its zwitterion. The
+         * side-chain nitrogen atom of lysine must not carry a substituent: the original pattern accepts any, so that it
+         * also matches lysine residues with a modified side chain, e.g. N6-acetyllysine, and pipecolic acid, whose ring
+         * is matched as a lysine side chain.
+         * </p>
          */
         ALL_STD_AMINOS("allstnd_aminos",
                 "[$([$([NX3H,NX4H2+]),$([NX3](C)(C)(C))]1[CX4H]([CH2][CH2][CH2]1)[CX3](=[OX1])[OX2H,OX1-,N]),$([$([NX3H2,NX4H3+]),$([NX3H](C)(C))][CX4H2][CX3](=[OX1])[OX2H,OX1-,N]),$([$([NX3H2,NX4H3+]),$([NX3H](C)(C))][CX4H]([$([CH3X4]),$([CH2X4][CH2X4][CH2X4][NHX3][CH0X3](=[NH2X3+,NHX2+0])[NH2X3]),$([CH2X4][CX3](=[OX1])[NX3H2]),$([CH2X4][CX3](=[OX1])[OH0-,OH]),$([CH2X4][SX2H,SX1H0-]),$([CH2X4][CH2X4][CX3](=[OX1])[OH0-,OH]),$([CH2X4][#6X3]1:[$([#7X3H+,#7X2H0+0]:[#6X3H]:[#7X3H]),$([#7X3H])]:[#6X3H]:[$([#7X3H+,#7X2H0+0]:[#6X3H]:[#7X3H]),$([#7X3H])]:[#6X3H]1),$([CHX4]([CH3X4])[CH2X4][CH3X4]),$([CH2X4][CHX4]([CH3X4])[CH3X4]),$([CH2X4][CH2X4][CH2X4][CH2X4][NX4+,NX3+0]),$([CH2X4][CH2X4][SX2][CH3X4]),$([CH2X4][cX3]1[cX3H][cX3H][cX3H][cX3H][cX3H]1),$([CH2X4][OX2H]),$([CHX4]([CH3X4])[OX2H]),$([CH2X4][cX3]1[cX3H][nX3H][cX3]2[cX3H][cX3H][cX3H][cX3H][cX3]12),$([CH2X4][cX3]1[cX3H][cX3H][cX3]([OHX2,OH0X1-])[cX3H][cX3H]1),$([CHX4]([CH3X4])[CH3X4])])[CX3](=[OX1])[OX2H,OX1-,N])]",
-                "[$([$([NX3H,NX4H2+]),$([NX3](C)(C)(C))]1[CX4H]([CH2][CH2][CH2]1)[CX3](=[OX1])[OX2,OX1-,N]),$([$([NX3H2,NX4H3+]),$([NX3H](C)(C)),$([NX3](C)(C)(C))][CX4H2][CX3](=[OX1])[OX2,OX1-,N]),$([$([NX3H2,NX4H3+]),$([NX3H](C)(C)),$([NX3](C)(C)(C))][CX4H]([$([CH3X4]),$([CH2X4][CH2X4][CH2X4][NHX3][CH0X3](=[NH2X3+,NHX2+0])[NH2X3]),$([CH2X4][CX3](=[OX1])[NX3H2]),$([CH2X4][CX3](=[OX1])[OH0-,OH]),$([CH2X4][SX2H,SX1H0-]),$([CH2X4][CH2X4][CX3](=[OX1])[OH0-,OH]),$([CH2X4][CH2X4][CX3](=[OX1])[NX3H2]),$([CH2X4][#6X3]1:[$([#7X3H+,#7X2H0+0]:[#6X3H]:[#7X3H]),$([#7X3H])]:[#6X3H]:[$([#7X3H+,#7X2H0+0]:[#6X3H]:[#7X3H]),$([#7X3H])]:[#6X3H]1),$([CHX4]([CH3X4])[CH2X4][CH3X4]),$([CH2X4][CHX4]([CH3X4])[CH3X4]),$([CH2X4][CH2X4][CH2X4][CH2X4][NX4+,NX3+0]),$([CH2X4][CH2X4][SX2][CH3X4]),$([CH2X4][cX3]1[cX3H][cX3H][cX3H][cX3H][cX3H]1),$([CH2X4][OX2H]),$([CHX4]([CH3X4])[OX2H]),$([CH2X4][cX3]1[cX3H][nX3H][cX3]2[cX3H][cX3H][cX3H][cX3H][cX3]12),$([CH2X4][cX3]1[cX3H][cX3H][cX3]([OHX2,OH0X1-])[cX3H][cX3H]1),$([CHX4]([CH3X4])[CH3X4])])[CX3](=[OX1])[OX2,OX1-,N])]"),
+                "[$([$([NX3H,NX4H2+]),$([NX3](C)(C)(C)),$([NX4H+](C)(C)(C))]1[CX4H]([CH2][CH2][CH2]1)[CX3](=[OX1])[OX2,OX1-,N]),$([$([NX3H2,NX4H3+]),$([NX3H](C)(C)),$([NX3](C)(C)(C)),$([NX4H2+](C)(C)),$([NX4H+](C)(C)(C))][CX4H2][CX3](=[OX1])[OX2,OX1-,N]),$([$([NX3H2,NX4H3+]),$([NX3H](C)(C)),$([NX3](C)(C)(C)),$([NX4H2+](C)(C)),$([NX4H+](C)(C)(C))][CX4H]([$([CH3X4]),$([CH2X4][CH2X4][CH2X4][NHX3][CH0X3](=[NH2X3+,NHX2+0])[NH2X3]),$([CH2X4][CH2X4][CH2X4][NX2+0,NHX3+]=[CH0X3]([NH2X3])[NH2X3]),$([CH2X4][CX3](=[OX1])[NX3H2]),$([CH2X4][CX3](=[OX1])[OH0-,OH]),$([CH2X4][SX2H,SX1H0-]),$([CH2X4][CH2X4][CX3](=[OX1])[OH0-,OH]),$([CH2X4][CH2X4][CX3](=[OX1])[NX3H2]),$([CH2X4][#6X3]1:[$([#7X3H+,#7X2H0+0]:[#6X3H]:[#7X3H]),$([#7X3H])]:[#6X3H]:[$([#7X3H+,#7X2H0+0]:[#6X3H]:[#7X3H]),$([#7X3H])]:[#6X3H]1),$([CHX4]([CH3X4])[CH2X4][CH3X4]),$([CH2X4][CHX4]([CH3X4])[CH3X4]),$([CH2X4][CH2X4][CH2X4][CH2X4][NH3X4+,NH2X3+0]),$([CH2X4][CH2X4][SX2][CH3X4]),$([CH2X4][cX3]1[cX3H][cX3H][cX3H][cX3H][cX3H]1),$([CH2X4][OX2H]),$([CHX4]([CH3X4])[OX2H]),$([CH2X4][cX3]1[cX3H][nX3H][cX3]2[cX3H][cX3H][cX3H][cX3H][cX3]12),$([CH2X4][cX3]1[cX3H][cX3H][cX3]([OHX2,OH0X1-])[cX3H][cX3H]1),$([CHX4]([CH3X4])[CH3X4])])[CX3](=[OX1])[OX2,OX1-,N])]"),
         /**
          * Non-standard amino acids, i.e. alpha-amino acids that are not matched by {@link #ALL_STD_AMINOS}.
          * <p>
@@ -286,12 +297,13 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
          * or carboxy group are matched, e.g. alanine methyl ester, and no amino acid with a non-standard side chain,
          * e.g. ornithine. Since the refined pattern excludes the residues matched by the refined pattern of
          * {@link #ALL_STD_AMINOS}, glutamine is not counted as non-standard, while residues with a modified side
-         * chain, e.g. O-glycosylated serine, S-substituted cysteine, cystine, or gamma-linked glutamate, are.
+         * chain, e.g. O-glycosylated serine, S-substituted cysteine, cystine, gamma-linked glutamate, or
+         * N6-acetyllysine, and pipecolic acid are.
          * </p>
          */
         NON_STD_AMINOS("nonstnd_aminos",
                 "[$([NX3,NX4+][CX4H]([$([CH3X4]),$([CH2X4][CH2X4][CH2X4][NHX3][CH0X3](=[NH2X3+,NHX2+0])[NH2X3]),$([CH2X4][CX3](=[OX1])[NX3H2]),$([CH2X4][CX3](=[OX1])[OH0-,OH]),$([CH2X4][SX2H,SX1H0-]),$([CH2X4][CH2X4][CX3](=[OX1])[OH0-,OH]),$([CH2X4][#6X3]1:[$([#7X3H+,#7X2H0+0]:[#6X3H]:[#7X3H]),$([#7X3H])]:[#6X3H]:[$([#7X3H+,#7X2H0+0]:[#6X3H]:[#7X3H]),$([#7X3H])]:[#6X3H]1),$([CHX4]([CH3X4])[CH2X4][CH3X4]),$([CH2X4][CHX4]([CH3X4])[CH3X4]),$([CH2X4][CH2X4][CH2X4][CH2X4][NX4+,NX3+0]),$([CH2X4][CH2X4][SX2][CH3X4]),$([CH2X4][cX3]1[cX3H][cX3H][cX3H][cX3H][cX3H]1),$([CH2X4][OX2H]),$([CHX4]([CH3X4])[OX2H]),$([CH2X4][cX3]1[cX3H][nX3H][cX3]2[cX3H][cX3H][cX3H][cX3H][cX3]12),$([CH2X4][cX3]1[cX3H][cX3H][cX3]([OHX2,OH0X1-])[cX3H][cX3H]1),$([CHX4]([CH3X4])[CH3X4])])[CX3](=[OX1])[O,N]);!$([$([$([NX3H,NX4H2+]),$([NX3](C)(C)(C))]1[CX4H]([CH2][CH2][CH2]1)[CX3](=[OX1])[OX2H,OX1-,N]),$([$([NX3H2,NX4H3+]),$([NX3H](C)(C))][CX4H2][CX3](=[OX1])[OX2H,OX1-,N]),$([$([NX3H2,NX4H3+]),$([NX3H](C)(C))][CX4H]([$([CH3X4]),$([CH2X4][CH2X4][CH2X4][NHX3][CH0X3](=[NH2X3+,NHX2+0])[NH2X3]),$([CH2X4][CX3](=[OX1])[NX3H2]),$([CH2X4][CX3](=[OX1])[OH0-,OH]),$([CH2X4][SX2H,SX1H0-]),$([CH2X4][CH2X4][CX3](=[OX1])[OH0-,OH]),$([CH2X4][#6X3]1:[$([#7X3H+,#7X2H0+0]:[#6X3H]:[#7X3H]),$([#7X3H])]:[#6X3H]:[$([#7X3H+,#7X2H0+0]:[#6X3H]:[#7X3H]),$([#7X3H])]:[#6X3H]1),$([CHX4]([CH3X4])[CH2X4][CH3X4]),$([CH2X4][CHX4]([CH3X4])[CH3X4]),$([CH2X4][CH2X4][CH2X4][CH2X4][NX4+,NX3+0]),$([CH2X4][CH2X4][SX2][CH3X4]),$([CH2X4][cX3]1[cX3H][cX3H][cX3H][cX3H][cX3H]1),$([CH2X4][OX2H]),$([CHX4]([CH3X4])[OX2H]),$([CH2X4][cX3]1[cX3H][nX3H][cX3]2[cX3H][cX3H][cX3H][cX3H][cX3]12),$([CH2X4][cX3]1[cX3H][cX3H][cX3]([OHX2,OH0X1-])[cX3H][cX3H]1),$([CHX4]([CH3X4])[CH3X4])])[CX3](=[OX1])[OX2H,OX1-,N])])]",
-                "[$([NX3,NX4+][CX4;H1,H0]([*])[CX3](=[OX1])[O,N]);!$([$([$([NX3H,NX4H2+]),$([NX3](C)(C)(C))]1[CX4H]([CH2][CH2][CH2]1)[CX3](=[OX1])[OX2,OX1-,N]),$([$([NX3H2,NX4H3+]),$([NX3H](C)(C)),$([NX3](C)(C)(C))][CX4H2][CX3](=[OX1])[OX2,OX1-,N]),$([$([NX3H2,NX4H3+]),$([NX3H](C)(C)),$([NX3](C)(C)(C))][CX4H]([$([CH3X4]),$([CH2X4][CH2X4][CH2X4][NHX3][CH0X3](=[NH2X3+,NHX2+0])[NH2X3]),$([CH2X4][CX3](=[OX1])[NX3H2]),$([CH2X4][CX3](=[OX1])[OH0-,OH]),$([CH2X4][SX2H,SX1H0-]),$([CH2X4][CH2X4][CX3](=[OX1])[OH0-,OH]),$([CH2X4][CH2X4][CX3](=[OX1])[NX3H2]),$([CH2X4][#6X3]1:[$([#7X3H+,#7X2H0+0]:[#6X3H]:[#7X3H]),$([#7X3H])]:[#6X3H]:[$([#7X3H+,#7X2H0+0]:[#6X3H]:[#7X3H]),$([#7X3H])]:[#6X3H]1),$([CHX4]([CH3X4])[CH2X4][CH3X4]),$([CH2X4][CHX4]([CH3X4])[CH3X4]),$([CH2X4][CH2X4][CH2X4][CH2X4][NX4+,NX3+0]),$([CH2X4][CH2X4][SX2][CH3X4]),$([CH2X4][cX3]1[cX3H][cX3H][cX3H][cX3H][cX3H]1),$([CH2X4][OX2H]),$([CHX4]([CH3X4])[OX2H]),$([CH2X4][cX3]1[cX3H][nX3H][cX3]2[cX3H][cX3H][cX3H][cX3H][cX3]12),$([CH2X4][cX3]1[cX3H][cX3H][cX3]([OHX2,OH0X1-])[cX3H][cX3H]1),$([CHX4]([CH3X4])[CH3X4])])[CX3](=[OX1])[OX2,OX1-,N])])]"),
+                "[$([NX3,NX4+][CX4;H1,H0]([*])[CX3](=[OX1])[O,N]);!$([$([$([NX3H,NX4H2+]),$([NX3](C)(C)(C)),$([NX4H+](C)(C)(C))]1[CX4H]([CH2][CH2][CH2]1)[CX3](=[OX1])[OX2,OX1-,N]),$([$([NX3H2,NX4H3+]),$([NX3H](C)(C)),$([NX3](C)(C)(C)),$([NX4H2+](C)(C)),$([NX4H+](C)(C)(C))][CX4H2][CX3](=[OX1])[OX2,OX1-,N]),$([$([NX3H2,NX4H3+]),$([NX3H](C)(C)),$([NX3](C)(C)(C)),$([NX4H2+](C)(C)),$([NX4H+](C)(C)(C))][CX4H]([$([CH3X4]),$([CH2X4][CH2X4][CH2X4][NHX3][CH0X3](=[NH2X3+,NHX2+0])[NH2X3]),$([CH2X4][CH2X4][CH2X4][NX2+0,NHX3+]=[CH0X3]([NH2X3])[NH2X3]),$([CH2X4][CX3](=[OX1])[NX3H2]),$([CH2X4][CX3](=[OX1])[OH0-,OH]),$([CH2X4][SX2H,SX1H0-]),$([CH2X4][CH2X4][CX3](=[OX1])[OH0-,OH]),$([CH2X4][CH2X4][CX3](=[OX1])[NX3H2]),$([CH2X4][#6X3]1:[$([#7X3H+,#7X2H0+0]:[#6X3H]:[#7X3H]),$([#7X3H])]:[#6X3H]:[$([#7X3H+,#7X2H0+0]:[#6X3H]:[#7X3H]),$([#7X3H])]:[#6X3H]1),$([CHX4]([CH3X4])[CH2X4][CH3X4]),$([CH2X4][CHX4]([CH3X4])[CH3X4]),$([CH2X4][CH2X4][CH2X4][CH2X4][NH3X4+,NH2X3+0]),$([CH2X4][CH2X4][SX2][CH3X4]),$([CH2X4][cX3]1[cX3H][cX3H][cX3H][cX3H][cX3H]1),$([CH2X4][OX2H]),$([CHX4]([CH3X4])[OX2H]),$([CH2X4][cX3]1[cX3H][nX3H][cX3]2[cX3H][cX3H][cX3H][cX3H][cX3]12),$([CH2X4][cX3]1[cX3H][cX3H][cX3]([OHX2,OH0X1-])[cX3H][cX3H]1),$([CHX4]([CH3X4])[CH3X4])])[CX3](=[OX1])[OX2,OX1-,N])])]"),
         //Sugar derivatives
         /**
          * Open-chain hexose.
@@ -749,6 +761,13 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
          * only of carbon atoms is a match. The relevant cycles are the union of all minimum cycle bases, so they do
          * not depend on the input atom order, and they include all faces of symmetric ring systems like cubane.
          * </p>
+         * <p>
+         * Consequently, a carbocycle that is bridged by a heteroatom is not counted if the bridge divides it into
+         * smaller rings, e.g. the six-membered carbocycle of 1,4-cineole ({@code CC(C)C12CCC(C)(CC1)O2}), whose relevant
+         * cycles are the two five-membered rings with the oxygen atom, or the seven-membered one of tropane
+         * ({@code CN1C2CCCC1CC2}), whose relevant cycles are the five- and the six-membered ring with the nitrogen atom.
+         * The original patterns match both carbocycles.
+         * </p>
          *
          * @return number of ring atoms, 0 if the key is not a ring key
          */
@@ -993,13 +1012,22 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
      * overlap filter ({@link Canon#label(IAtomContainer, int[][])}) requires the implicit hydrogen counts. Without
      * this check, a molecule without implicit hydrogen counts would be matched as if the counts were 0 without overlap
      * filter, but would cause a {@link NullPointerException} with the intra-substructure overlap filter.
+     * <p>
+     * The input molecule has to be checked before its explicit hydrogen atoms are suppressed, because an unset count
+     * of an atom bonded to a suppressed hydrogen atom is treated as 0 and increased then, so that it is set but wrong
+     * afterwards. An unset count of the explicit hydrogen atoms themselves is irrelevant if they are suppressed; the
+     * remaining ones are checked in the copy.
+     * </p>
      *
-     * @param aMolecule the molecule to check
+     * @param aMolecule               the molecule to check
+     * @param areHydrogenAtomsIgnored whether unset counts of explicit hydrogen atoms are accepted
      * @throws CDKException if the implicit hydrogen count of an atom other than a pseudo atom is not set
      */
-    private static void checkImplicitHydrogenCounts(IAtomContainer aMolecule) throws CDKException {
+    private static void checkImplicitHydrogenCounts(IAtomContainer aMolecule, boolean areHydrogenAtomsIgnored)
+            throws CDKException {
         for (IAtom atom : aMolecule.atoms()) {
-            if (atom.getImplicitHydrogenCount() == null && !(atom instanceof IPseudoAtom)) {
+            if (atom.getImplicitHydrogenCount() == null && !(atom instanceof IPseudoAtom)
+                    && !(areHydrogenAtomsIgnored && Objects.equals(atom.getAtomicNumber(), IElement.H))) {
                 throw new CDKException("The implicit hydrogen count of an atom (" + atom.getSymbol()
                         + ") is not set; it has to be set before the Biosynfoni fingerprint is generated, e.g. by"
                         + " the CDKHydrogenAdder");
@@ -1030,11 +1058,13 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
      * @param container the molecule to search for SMARTS pattern matches
      * @return a list containing the filtered matches for each SMARTS pattern
      * @throws CDKException if the implicit hydrogen count of an atom is not set, see
-     *                      {@link #checkImplicitHydrogenCounts(IAtomContainer)}
+     *                      {@link #checkImplicitHydrogenCounts(IAtomContainer, boolean)}, or if there are too many
+     *                      relevant cycles, see {@link #getRelevantCarbocyclesBySize(IAtomContainer)}
      */
     private List<List<int[]>> getFilteredMatches(IAtomContainer container) throws CDKException {
+        BiosynfoniFingerprinter.checkImplicitHydrogenCounts(container, true);
         IAtomContainer molecule = AtomContainerManipulator.copyAndSuppressedHydrogens(container);
-        BiosynfoniFingerprinter.checkImplicitHydrogenCounts(molecule);
+        BiosynfoniFingerprinter.checkImplicitHydrogenCounts(molecule, false);
         //marks ring atoms and bonds (for the ring primitives, e.g. R, r, and @) and applies the Daylight aromaticity
         // model for all patterns; SmartsPattern.prepare() only requests the aromaticity detection
         Cycles.markRingAtomsAndBonds(molecule);
@@ -1189,14 +1219,22 @@ public class BiosynfoniFingerprinter extends AbstractFingerprinter {
 
     /**
      * Returns the relevant cycles of the given molecule that consist only of carbon atoms, grouped by their size, as
-     * matches of the ring keys in the refined fingerprint (see {@link BiosynfoniKey#getRingSize()}).
+     * matches of the ring keys in the refined fingerprint (see {@link BiosynfoniKey#getRingSize()}). Only cycles up to
+     * the size of the largest ring key are determined. The number of larger relevant cycles can grow exponentially,
+     * e.g. it doubles with every sugar ring of a cyclodextrin, so that determining all of them fails for large
+     * macrocycles.
      *
      * @param aMolecule the molecule, prepared for SMARTS pattern matching
      * @return atom indices of the relevant carbocycles by ring size
+     * @throws CDKException if there are too many relevant cycles up to the size of the largest ring key
      */
-    private static Map<Integer, List<int[]>> getRelevantCarbocyclesBySize(IAtomContainer aMolecule) {
+    private static Map<Integer, List<int[]>> getRelevantCarbocyclesBySize(IAtomContainer aMolecule) throws CDKException {
+        int largestRingSize = 0;
+        for (BiosynfoniKey key : BiosynfoniKey.values()) {
+            largestRingSize = Math.max(largestRingSize, key.getRingSize());
+        }
         Map<Integer, List<int[]>> carbocyclesBySize = new HashMap<>();
-        for (int[] path : Cycles.relevant(aMolecule).paths()) {
+        for (int[] path : Cycles.relevant().find(aMolecule, largestRingSize).paths()) {
             //the path is closed, i.e. its last atom index repeats the first one
             int[] cycle = Arrays.copyOf(path, path.length - 1);
             boolean isCarbocycle = true;
